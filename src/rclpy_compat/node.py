@@ -1,16 +1,16 @@
 from __future__ import annotations
 
+import re
+import time
 from typing import Any, Callable, TypeVar
 
-from cyclonedds.topic import Topic
+from cyclonedds.core import WaitSet
 
-from . import _names
+from . import _runtime
 from .clock import Clock
-from .context import Context, get_default_context
-from .exceptions import InvalidHandle
-from .logging import RcutilsLogger, get_logger
+from .logging import Logger, get_logger
 from .publisher import Publisher
-from .qos import QoSProfile, as_qos_profile
+from .qos import QoSProfile
 from .subscription import Subscription
 from .timer import Timer
 
@@ -18,62 +18,28 @@ _M = TypeVar("_M")
 
 
 class Node:
-    def __init__(
-        self, node_name: str, *, context: Context | None = None, namespace: str | None = None
-    ) -> None:
-        self._name = _names.validate_node_name(node_name)
-        self._namespace = _names.normalize_namespace(namespace)
-        self._context = context or get_default_context()
-        self._context._require_participant()
-        self._publishers: list[Publisher] = []
-        self._subscriptions: list[Subscription] = []
-        self._timers: list[Timer] = []
+    def __init__(self, node_name: str) -> None:
+        self._name = node_name
+        self._waitset = WaitSet(_runtime.participant())
+        self._entities: list[Any] = []  # publishers, subscriptions and timers
         self._clock = Clock()
-        self._logger = get_logger(self.get_fully_qualified_name()[1:].replace("/", "."))
-        self._destroyed = False
-        self._context._nodes.append(self)
-
-    @property
-    def context(self) -> Context:
-        return self._context
-
-    # Tuples, so that iterating stays safe while callbacks add or destroy entities.
-    @property
-    def publishers(self) -> tuple[Publisher, ...]:
-        return tuple(self._publishers)
-
-    @property
-    def subscriptions(self) -> tuple[Subscription, ...]:
-        return tuple(self._subscriptions)
-
-    @property
-    def timers(self) -> tuple[Timer, ...]:
-        return tuple(self._timers)
+        self._logger = get_logger(node_name)
+        _runtime.nodes.append(self)
 
     def get_name(self) -> str:
         return self._name
 
-    def get_namespace(self) -> str:
-        return self._namespace
-
-    def get_fully_qualified_name(self) -> str:
-        return _names.join(self._namespace, self._name)
-
-    def get_logger(self) -> RcutilsLogger:
+    def get_logger(self) -> Logger:
         return self._logger
 
     def get_clock(self) -> Clock:
         return self._clock
 
-    def resolve_topic_name(self, topic: str) -> str:
-        return _names.expand_topic_name(topic, self._name, self._namespace)
-
     def create_publisher(
         self, msg_type: type, topic: str, qos_profile: QoSProfile | int
     ) -> Publisher:
-        qos, name, dds_topic = self._prepare(msg_type, topic, qos_profile)
-        publisher = Publisher(dds_topic, msg_type, name, qos, self._logger)
-        self._publishers.append(publisher)
+        publisher = Publisher(msg_type, _absolute(topic), qos_profile, self._logger)
+        self._entities.append(publisher)
         return publisher
 
     def create_subscription(
@@ -82,57 +48,51 @@ class Node:
         topic: str,
         callback: Callable[[_M], Any],
         qos_profile: QoSProfile | int,
-        *,
-        raw: bool = False,
     ) -> Subscription:
-        """With ``raw=True`` the callback receives the serialized ``bytes``."""
-        if not callable(callback):
-            raise TypeError("callback must be callable")
-        qos, name, dds_topic = self._prepare(msg_type, topic, qos_profile)
-        subscription = Subscription(dds_topic, msg_type, name, callback, qos, raw, self._logger)
-        self._subscriptions.append(subscription)
+        subscription = Subscription(
+            msg_type, _absolute(topic), callback, qos_profile, self._logger, self._waitset
+        )
+        self._entities.append(subscription)
         return subscription
 
-    def create_timer(self, timer_period_sec: float, callback: Callable[[], None]) -> Timer:
-        self._check_alive()
-        timer = Timer(int(timer_period_sec * 1e9), callback)
-        self._timers.append(timer)
+    def create_timer(self, timer_period_sec: float, callback: Callable[[], Any]) -> Timer:
+        timer = Timer(timer_period_sec, callback)
+        self._entities.append(timer)
         return timer
 
-    def destroy_publisher(self, publisher: Publisher) -> bool:
-        return self._destroy(self._publishers, publisher)
+    def _destroy(self, entity: Any) -> None:
+        self._entities.remove(entity)
+        entity.destroy()
 
-    def destroy_subscription(self, subscription: Subscription) -> bool:
-        return self._destroy(self._subscriptions, subscription)
-
-    def destroy_timer(self, timer: Timer) -> bool:
-        return self._destroy(self._timers, timer)
+    destroy_publisher = destroy_subscription = destroy_timer = _destroy
 
     def destroy_node(self) -> None:
-        self._destroyed = True
-        for entities in (self._timers, self._subscriptions, self._publishers):
-            for entity in list(entities):
-                self._destroy(entities, entity)
-        if self in self._context._nodes:
-            self._context._nodes.remove(self)
+        for entity in list(self._entities):
+            self._destroy(entity)
+        _runtime.nodes.remove(self)
+        del self._waitset
 
-    @staticmethod
-    def _destroy(entities: list[Any], entity: Any) -> bool:
-        if entity not in entities:
-            return False
-        entities.remove(entity)
-        entity.destroy()
-        return True
+    def _take(self) -> Callable[[], Any] | None:
+        """The next callback that is due."""
+        for entity in list(self._entities):
+            if callback := entity._take():
+                # Go to the end of the queue, so that the others get their turn.
+                self._entities.remove(entity)
+                self._entities.append(entity)
+                return callback
+        return None
 
-    def _check_alive(self) -> None:
-        self._context._require_participant()
-        if self._destroyed:
-            raise InvalidHandle(f"Node {self.get_fully_qualified_name()!r} was destroyed")
+    def _wait(self, seconds: float) -> None:
+        """Wait for a message or a timer."""
+        timers = [entity for entity in self._entities if isinstance(entity, Timer)]
+        until = min([time.monotonic() + seconds, *(timer._next_call for timer in timers)])
+        wait_ns = int((until - time.monotonic()) * 1e9)
+        if wait_ns > 0:
+            self._waitset.wait(wait_ns)
 
-    def _prepare(
-        self, msg_type: type, topic: str, qos_profile: QoSProfile | int
-    ) -> tuple[QoSProfile, str, Topic]:
-        self._check_alive()
-        qos = as_qos_profile(qos_profile)
-        name = self.resolve_topic_name(topic)
-        return qos, name, self._context._topic(_names.dds_topic_name(name), msg_type)
+
+def _absolute(topic: str) -> str:
+    name = topic if topic.startswith("/") else f"/{topic}"
+    if not re.fullmatch(r"(/[A-Za-z_][A-Za-z0-9_]*)+", name):
+        raise ValueError(f"invalid topic name {topic!r}")
+    return name

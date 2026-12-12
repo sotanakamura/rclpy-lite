@@ -96,12 +96,6 @@ class Pose(Message):
     orientation: Quaternion
 
 
-class Pose2D(Message):
-    x: float64
-    y: float64
-    theta: float64
-
-
 class PoseArray(Message):
     header: Header
     poses: list[Pose]

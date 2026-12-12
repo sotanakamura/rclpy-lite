@@ -1,6 +1,6 @@
 # rclpy-compat
 
-Talk to ROS 2 nodes from plain Python, with an API modelled on `rclpy`.
+Talk to ROS 2 Lyrical nodes from plain Python, with an API modelled on `rclpy`.
 
 - **No ROS installation needed.** `pip install` is all it takes, on Windows, macOS and Linux.
 - **Direct DDS communication** through [Cyclone DDS](https://cyclonedds.io). No bridge or extra process on the ROS side.
@@ -12,14 +12,17 @@ Talk to ROS 2 nodes from plain Python, with an API modelled on `rclpy`.
 
 | Area | Available |
 |---|---|
-| Top level | `init`, `shutdown`, `try_shutdown`, `ok`, `spin`, `spin_once`, `create_node` |
-| `Node` | `create_publisher`, `create_subscription`, `create_timer`, the matching `destroy_*`, `get_logger`, `get_clock`, names and namespaces |
-| `QoSProfile` | `depth`, `history`, `reliability`, `durability`, and the presets such as `qos_profile_sensor_data` |
-| Executors | `SingleThreadedExecutor` |
+| Top level | `init`, `shutdown`, `ok`, `spin`, `spin_once` |
+| `Node` | `create_publisher`, `create_subscription`, `create_timer`, the matching `destroy_*`, `get_logger` (a standard `logging.Logger`), `get_clock().now().to_msg()` |
+| `QoSProfile` | `depth`, `history`, `reliability`, `durability`, and the preset `qos_profile_sensor_data` |
 | Messages | The official packages, under `rclpy_compat.msgs`; your own, as classes; `serialize_message`, `deserialize_message` |
 
-**Not available yet:** services, parameters, showing up in `ros2 node list`, actions, lifecycle nodes,
-`--ros-args` remapping, simulated time. Topics do show up in `ros2 topic list`.
+**Not available:** executors, services, parameters, showing up in `ros2 node list`, actions, lifecycle nodes,
+`--ros-args` remapping, namespaces, simulated time. Topics do show up in `ros2 topic list`.
+
+Call `shutdown` from the thread that spins. Publishing from other threads is fine.
+
+Other ROS 2 releases are not tested. Most messages are the same there, but a few differ, e.g. `sensor_msgs/Range` in Humble.
 
 ## Install
 
@@ -54,7 +57,7 @@ try:
 except KeyboardInterrupt:
     pass
 finally:
-    rclpy.try_shutdown()
+    rclpy.shutdown()
 ```
 
 Then, on the ROS 2 machine:
@@ -122,7 +125,6 @@ To define a message elsewhere, such as in a script, add `__ros_type__ = "my_robo
 | Environment variable | Meaning |
 |---|---|
 | `ROS_DOMAIN_ID` | DDS domain, as in ROS 2. Default 0. |
-| `ROS_DISTRO` | The release on the ROS side: `humble`, `jazzy` or `lyrical` (default). Matters for the few messages that changed between releases, e.g. `sensor_msgs/Range`. |
 | `CYCLONEDDS_URI` | Cyclone DDS configuration, e.g. to list peers when multicast is blocked. |
 
 ## No messages arriving?
@@ -143,8 +145,7 @@ pip install -e .[dev]
 pytest
 ```
 
-The tests marked `ros` talk to a real ROS 2 in Docker. They run in CI, and locally on Linux with
-`RCLPY_COMPAT_ROS_DISTRO=lyrical pytest -m ros`.
+The tests marked `ros` talk to a real ROS 2 in Docker. They run in CI, and locally on Linux.
 
 `python tools/update_interfaces.py` regenerates the bundled message classes from the ROS 2 repositories.
 

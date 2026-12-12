@@ -7,13 +7,14 @@ import pytest
 os.environ["ROS_DOMAIN_ID"] = "87"
 
 import rclpy_compat as rclpy  # noqa: E402
+from rclpy_compat.node import Node  # noqa: E402
 
 
 @pytest.fixture
 def node():
     rclpy.init(args=[])
-    yield rclpy.create_node("test_node")
-    rclpy.try_shutdown()
+    yield Node("test_node")
+    rclpy.shutdown()
 
 
 @pytest.fixture

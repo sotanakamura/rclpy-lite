@@ -28,7 +28,6 @@ ROOT = Path(__file__).resolve().parent.parent
 OUTPUT = ROOT / "src" / "rclpy_compat" / "msgs"
 LICENSES = ROOT / "licenses"
 
-DISTROS = ("lyrical", "jazzy", "humble")  # newest first; the first is the default
 REPOSITORIES = (
     "common_interfaces",
     "example_interfaces",
@@ -38,13 +37,10 @@ REPOSITORIES = (
     "unique_identifier_msgs",
 )
 
-# The different definitions of one message, each with the distributions using it.
-Versions = list[tuple[list[str], MessageSpec]]
 
-
-def download(repository: str, distro: str) -> tuple[dict[PurePosixPath, str], str]:
+def download(repository: str) -> tuple[dict[PurePosixPath, str], str]:
     """Return the definitions by path, like std_msgs/msg/String.msg, and the license."""
-    url = f"https://codeload.github.com/ros2/{repository}/tar.gz/refs/heads/{distro}"
+    url = f"https://codeload.github.com/ros2/{repository}/tar.gz/refs/heads/lyrical"
     print("fetching", url)
     with urllib.request.urlopen(url) as response:
         archive = tarfile.open(fileobj=io.BytesIO(response.read()))
@@ -83,29 +79,6 @@ def parse(definitions: dict[PurePosixPath, str]) -> dict[str, MessageSpec]:
     return specs
 
 
-def collect_versions(by_distro: dict[str, dict[str, MessageSpec]]) -> dict[str, Versions]:
-    """A distribution without some message gets the version of the newest one that
-    has it. That keeps messages available that were removed upstream."""
-    result: dict[str, Versions] = {}
-    for type_name in sorted({name for specs in by_distro.values() for name in specs}):
-        versions: Versions = []
-        for distro in DISTROS:
-            spec = by_distro[distro].get(type_name)
-            if spec is None:
-                print(f"{type_name} is not in {distro}")
-                continue
-            for distros, known in versions:
-                if known == spec:
-                    distros.append(distro)
-                    break
-            else:
-                versions.append(([distro], spec))
-        if len(versions) > 1:
-            print(f"{type_name} has the versions", [distros for distros, _ in versions])
-        result[type_name] = versions
-    return result
-
-
 def annotation(t: FieldType) -> str:
     text = {"string": "str", "byte": "bytes"}.get(t.base, t.base.split("/")[-1])
     if t.string_bound:
@@ -130,31 +103,15 @@ def class_lines(spec: MessageSpec) -> list[str]:
     return [f"class {spec.type_name.split('/')[-1]}(Message):", *body]
 
 
-def message_code(versions: Versions) -> str:
-    if len(versions) == 1:
-        return "\n".join(class_lines(versions[0][1]))
-    blocks = []
-    for index, (distros, spec) in enumerate(versions):
-        if index == 0:
-            older = tuple(distro for distros, _ in versions[1:] for distro in distros)
-            # Type checkers look at this version only.
-            condition = f"if TYPE_CHECKING or DISTRO not in {older!r}:"
-        else:
-            condition = f"elif DISTRO in {tuple(distros)!r}:"
-        lines = [f"    {line}" if line else "" for line in class_lines(spec)]
-        blocks.append("\n".join([condition.replace("'", '"'), "", *lines]))
-    return "\n\n".join(blocks)
-
-
 def service_code(name: str) -> str:
     return f"class {name}:\n    Request = {name}_Request\n    Response = {name}_Response"
 
 
-def module_code(prefix: str, messages: dict[str, Versions], source: str) -> str:
+def module_code(prefix: str, messages: dict[str, MessageSpec], source: str) -> str:
     """The module for all ``messages`` whose name starts with ``prefix``."""
     needs = {
-        name: sorted({f.type.base for _, s in versions for f in s.fields if f.type.is_nested})
-        for name, versions in messages.items()
+        name: sorted({f.type.base for f in spec.fields if f.type.is_nested})
+        for name, spec in messages.items()
         if name.startswith(prefix)
     }
     ordered: list[str] = []
@@ -174,7 +131,7 @@ def module_code(prefix: str, messages: dict[str, Versions], source: str) -> str:
     for type_name in ordered:
         name = type_name.split("/")[-1]
         names.append(name)
-        blocks.append(message_code(messages[type_name]))
+        blocks.append("\n".join(class_lines(messages[type_name])))
         if name.endswith("_Response"):
             names.append(name.removesuffix("_Response"))
             blocks.append(service_code(names[-1]))
@@ -183,8 +140,6 @@ def module_code(prefix: str, messages: dict[str, Versions], source: str) -> str:
     words = set(re.findall(r"\w+", re.sub('".*?"', "", body)))
     numbers = [name for name in (*FLOATS, *INTEGERS) if name in words]
     imports = ["from .. import Message"]
-    if "DISTRO" in words:
-        imports.insert(0, "from ..._distro import DISTRO")
     outside = sorted({n for nested in needs.values() for n in nested if n not in needs})
     if clashes := {n.split("/")[-1] for n in outside} & set(names):
         raise RuntimeError(f"{prefix} imports and defines {clashes}")
@@ -195,25 +150,21 @@ def module_code(prefix: str, messages: dict[str, Versions], source: str) -> str:
         imports.insert(0, "from numpy.typing import NDArray")
     if numbers:
         imports.insert(0, f"from numpy import {', '.join(numbers)}")
-    if typing := [n for n in ("TYPE_CHECKING", "Annotated") if n in words]:
-        imports.insert(0, f"from typing import {', '.join(typing)}")
+    if "Annotated" in words:
+        imports.insert(0, "from typing import Annotated")
 
     header = [f"# Generated by tools/update_interfaces.py from {source}.", *imports]
     return "\n".join(header) + f"\n\n\n{body}\n"
 
 
 def main() -> None:
-    by_distro: dict[str, dict[str, MessageSpec]] = {distro: {} for distro in DISTROS}
+    messages: dict[str, MessageSpec] = {}
     licenses: dict[str, str] = {}
     repositories: dict[str, str] = {}  # by package
-    for distro in DISTROS:
-        for repository in REPOSITORIES:
-            definitions, license_text = download(repository, distro)
-            licenses.setdefault(repository, license_text)
-            for path in definitions:
-                repositories.setdefault(path.parts[0], repository)
-            by_distro[distro].update(parse(definitions))
-    messages = collect_versions(by_distro)
+    for repository in REPOSITORIES:
+        definitions, licenses[repository] = download(repository)
+        repositories.update((path.parts[0], repository) for path in definitions)
+        messages.update(parse(definitions))
 
     for path in OUTPUT.iterdir():
         if path.is_dir():

@@ -5,10 +5,9 @@ from typing import Any
 from cyclonedds.pub import DataWriter
 from cyclonedds.topic import Topic
 
-from . import _wire
-from .exceptions import InvalidHandle
-from .logging import RcutilsLogger
-from .qos import QoSProfile, policy_name, to_dds_qos
+from . import _runtime, _wire
+from .logging import Logger
+from .qos import QoSProfile, to_dds_qos, warn_if_incompatible
 from .serialization import serialize_message
 
 
@@ -16,53 +15,27 @@ class Publisher:
     """Create with :meth:`rclpy_compat.node.Node.create_publisher`."""
 
     def __init__(
-        self, dds_topic: Topic, msg_type: type, topic: str, qos: QoSProfile, logger: RcutilsLogger
+        self, msg_type: type, topic: str, qos_profile: QoSProfile | int, logger: Logger
     ) -> None:
         self.msg_type = msg_type
-        self.topic = topic
-        self.qos_profile = qos
+        self.topic_name = topic
         self._logger = logger
-        self._writer: DataWriter | None = DataWriter(
-            dds_topic.participant,
-            dds_topic,
-            qos=to_dds_qos(qos, _wire.type_hash_user_data(msg_type)),
+        participant = _runtime.participant()
+        self._writer = DataWriter(
+            participant,
+            Topic(participant, "rt" + topic, _wire.wire_type(msg_type)),
+            qos=to_dds_qos(qos_profile, _wire.type_hash_user_data(msg_type)),
         )
 
-    @property
-    def topic_name(self) -> str:
-        return self.topic
-
     def publish(self, msg: Any) -> None:
-        """Send a message, or ``bytes`` holding an already serialized one."""
-        if isinstance(msg, self.msg_type):
-            data = serialize_message(msg)
-        elif isinstance(msg, bytes):
-            data = msg
-        else:
+        if not isinstance(msg, self.msg_type):
             raise TypeError(f"Expected {self.msg_type.__name__}, got {type(msg).__name__}")
-        writer = self._require_writer()
-        writer.write(writer.data_type(data))
-
-    def get_subscription_count(self) -> int:
-        return self._require_writer().get_publication_matched_status().current_count
+        self._writer.write(self._writer.data_type(serialize_message(msg)))
 
     def destroy(self) -> None:
-        self._writer = None
+        del self._writer
 
-    def _require_writer(self) -> DataWriter:
-        writer = self._writer
-        if writer is None:
-            raise InvalidHandle(f"Publisher on {self.topic!r} was destroyed")
-        return writer
-
-    def _check_qos(self) -> None:
-        writer = self._writer
-        if writer is None:
-            return
-        status = writer.get_offered_incompatible_qos_status()
-        if status.total_count_change > 0:
-            self._logger.warning(
-                f"New subscription discovered on topic '{self.topic}', requesting incompatible "
-                "QoS. No messages will be sent to it. "
-                f"Last incompatible policy: {policy_name(status.last_policy_id)}"
-            )
+    def _take(self) -> None:
+        """Called while spinning, like for subscriptions and timers; never has a callback."""
+        status = self._writer.get_offered_incompatible_qos_status()
+        warn_if_incompatible(status, self.topic_name, self._logger)

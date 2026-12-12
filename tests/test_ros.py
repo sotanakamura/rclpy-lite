@@ -1,7 +1,8 @@
 """Interoperability with a real ROS 2, running in Docker on the host network."""
 
-import os
+import shutil
 import subprocess
+import sys
 import time
 
 import pytest
@@ -12,17 +13,17 @@ from rclpy_compat.msgs.sensor_msgs.msg import JointState
 from rclpy_compat.msgs.std_msgs.msg import String
 from rclpy_compat.qos import qos_profile_sensor_data
 
-DISTRO = os.environ.get("RCLPY_COMPAT_ROS_DISTRO")
-
 pytestmark = [
     pytest.mark.ros,
-    pytest.mark.skipif(not DISTRO, reason="RCLPY_COMPAT_ROS_DISTRO is not set"),
+    pytest.mark.skipif(
+        sys.platform != "linux" or not shutil.which("docker"), reason="needs Docker on Linux"
+    ),
 ]
 
 
 def ros2(*args):
     command = ["docker", "run", "--rm", "--init", "--network", "host"]
-    command += ["-e", "ROS_DOMAIN_ID=87", f"ros:{DISTRO}", "timeout", "40", "ros2", *args]
+    command += ["-e", "ROS_DOMAIN_ID=87", "ros:lyrical", "timeout", "40", "ros2", *args]
     return subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
 
 

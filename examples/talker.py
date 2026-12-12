@@ -27,7 +27,7 @@ def main():
     except KeyboardInterrupt:
         pass
     finally:
-        rclpy.try_shutdown()
+        rclpy.shutdown()
 
 
 if __name__ == "__main__":

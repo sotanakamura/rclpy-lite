@@ -1,6 +1,6 @@
+import io
 import subprocess
 import sys
-import threading
 import time
 from pathlib import Path
 from typing import Annotated
@@ -9,12 +9,12 @@ import pytest
 from numpy import float64, int16, int64, uint8
 from numpy.typing import NDArray
 from cyclonedds.builtin import BuiltinDataReader, BuiltinTopicDcpsPublication
+from cyclonedds.core import InstanceState
 from cyclonedds.domain import DomainParticipant
 from cyclonedds.qos import Policy
 
 import rclpy_compat as rclpy
-from rclpy_compat.exceptions import InvalidHandle, NotInitializedException
-from rclpy_compat.executors import ExternalShutdownException
+from rclpy_compat import logging
 from rclpy_compat.msgs import Message
 from rclpy_compat.msgs.sensor_msgs.msg import Image, JointState
 from rclpy_compat.msgs.std_msgs.msg import Empty, Header, String
@@ -24,7 +24,7 @@ from rclpy_compat.qos import (
     ReliabilityPolicy,
     qos_profile_sensor_data,
 )
-from rclpy_compat.serialization import deserialize_message, serialize_message
+from rclpy_compat.node import Node
 
 
 class Part(Message):
@@ -42,6 +42,13 @@ class Custom(Message):
     fixed: Annotated[NDArray[float64], 3]
     bounded: Annotated[NDArray[int16], "<=4"]
     parts: list[Part]
+
+
+@pytest.fixture
+def log(monkeypatch):
+    stream = io.StringIO()
+    monkeypatch.setattr(logging.handler, "stream", stream)
+    return stream
 
 
 @pytest.mark.parametrize(
@@ -125,18 +132,11 @@ def test_transient_local_reaches_late_subscriber(node, spin_until):
     assert received == ["2", "3", "4"]
 
 
-def test_incompatible_qos_is_reported_on_both_sides(node, spin_until, capsys):
+def test_incompatible_qos_is_reported_on_both_sides(node, spin_until, log):
     node.create_publisher(String, "t", qos_profile_sensor_data)
     node.create_subscription(String, "t", print, QoSProfile(depth=1))
-    output = []
-
-    def both_reported():
-        output.append(capsys.readouterr().err)
-        text = "".join(output)
-        return "New publisher discovered" in text and "New subscription discovered" in text
-
-    spin_until(both_reported)
-    assert "Last incompatible policy: RELIABILITY" in "".join(output)
+    warning = "Another node uses '/t' with incompatible QoS (reliability)"
+    spin_until(lambda: log.getvalue().count(warning) == 2)
 
 
 def test_best_effort_subscriber_hears_reliable_publisher(node, spin_until):
@@ -147,35 +147,28 @@ def test_best_effort_subscriber_hears_reliable_publisher(node, spin_until):
     spin_until(lambda: received)
 
 
-def test_raw_bytes_in_and_out(node, spin_until):
-    received = []
-    node.create_subscription(String, "t", received.append, 10, raw=True)
-    data = serialize_message(String(data="raw"))
-    node.create_publisher(String, "t", 10).publish(data)
-    spin_until(lambda: received)
-    assert deserialize_message(received[0], String) == String(data="raw")
-
-
-def test_undecodable_message_is_logged_and_skipped(node, spin_until, capsys):
+def test_undecodable_message_is_logged_and_skipped(node, spin_until, log):
     received = []
     node.create_subscription(String, "t", lambda msg: received.append(msg.data), 10)
     publisher = node.create_publisher(String, "t", 10)
-    publisher.publish(b"\x00\x01\x00\x00\x02\x00\x00\x00\xff\x00")  # not valid UTF-8
+    not_utf8 = b"\x00\x01\x00\x00\x02\x00\x00\x00\xff\x00"
+    publisher._writer.write(publisher._writer.data_type(not_utf8))
     publisher.publish(String(data="good"))
     spin_until(lambda: received)
     assert received == ["good"]
-    assert "Dropped a message on '/t'" in capsys.readouterr().err
+    assert "[ERROR]" in log.getvalue() and "Dropped a message on '/t'" in log.getvalue()
 
 
-def test_matched_counts_and_destroy(node, spin_until):
+def test_destroy(node, spin_until):
+    received = []
     publisher = node.create_publisher(String, "t", 10)
-    subscription = node.create_subscription(String, "t", print, 10)
-    spin_until(lambda: publisher.get_subscription_count() == 1)
-    assert subscription.get_publisher_count() == 1
-    assert node.destroy_subscription(subscription)
-    spin_until(lambda: publisher.get_subscription_count() == 0)
-    assert node.destroy_publisher(publisher)
-    with pytest.raises(InvalidHandle):
+    subscription = node.create_subscription(String, "t", received.append, 10)
+    node.destroy_subscription(subscription)
+    publisher.publish(String())
+    rclpy.spin_once(node, timeout_sec=0.2)
+    assert not received
+    node.destroy_publisher(publisher)
+    with pytest.raises(AttributeError):
         publisher.publish(String())
 
 
@@ -195,7 +188,7 @@ def test_callback_may_destroy_its_own_subscription(node, spin_until):
     assert len(received) == 1
 
 
-def test_timer_period_cancel_and_reset(node):
+def test_timer_period_and_cancel(node):
     calls = []
     timer = node.create_timer(0.05, lambda: calls.append(time.monotonic()))
     end = time.monotonic() + 1.0
@@ -206,9 +199,6 @@ def test_timer_period_cancel_and_reset(node):
     calls.clear()
     rclpy.spin_once(node, timeout_sec=0.15)
     assert not calls
-    timer.reset()
-    rclpy.spin_once(node, timeout_sec=1.0)
-    assert len(calls) == 1
 
 
 def test_fast_timer_does_not_starve_subscription(node, spin_until):
@@ -231,34 +221,63 @@ def test_shutdown_from_callback_ends_spin(node):
     assert not rclpy.ok()
 
 
-def test_shutdown_from_other_thread_interrupts_spin(node):
-    node.create_subscription(String, "t", print, 10)
-    threading.Timer(0.3, rclpy.shutdown).start()
-    start = time.monotonic()
-    with pytest.raises(ExternalShutdownException):
-        rclpy.spin(node)
-    assert time.monotonic() - start < 2
+def test_two_publishers_of_one_topic(node, spin_until):
+    received = []
+    node.create_subscription(String, "t", lambda msg: received.append(msg.data), 10)
+    first, second = (node.create_publisher(String, "t", 10) for _ in range(2))
+    node.destroy_publisher(first)
+    second.publish(String(data="x"))
+    spin_until(lambda: received)
+
+
+def test_destroying_the_node_ends_spin(node):
+    node.create_timer(0.01, node.destroy_node)
+    rclpy.spin(node)
+    assert rclpy.ok()
 
 
 def test_init_shutdown_rules():
-    with pytest.raises(NotInitializedException):
-        rclpy.create_node("early")
-    for _ in range(2):  # the context can be reused
+    with pytest.raises(RuntimeError, match="init"):
+        Node("early")
+    for _ in range(2):
         rclpy.init(args=[])
         with pytest.raises(RuntimeError):
             rclpy.init(args=[])
-        node = rclpy.create_node("n")
+        node = Node("n")
         publisher = node.create_publisher(String, "t", 1)
         rclpy.shutdown()
-        with pytest.raises(InvalidHandle):
+        assert not rclpy.ok()
+        with pytest.raises(AttributeError):
             publisher.publish(String())
-        with pytest.raises(RuntimeError):
-            rclpy.shutdown()
-        rclpy.try_shutdown()
+        rclpy.shutdown()  # does nothing
+
+
+def test_shutdown_leaves_the_domain():
+    observer = DomainParticipant(87)
+    reader = BuiltinDataReader(observer, BuiltinTopicDcpsPublication)
+
+    def wait_for_topic(present):
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            alive = [
+                s
+                for s in reader.read(50)
+                if getattr(s, "topic_name", "") == "rt/leaving"
+                and s.sample_info.instance_state == InstanceState.Alive
+            ]
+            if bool(alive) == present:
+                return True
+            time.sleep(0.02)
+        return False
+
+    rclpy.init(args=[])
+    node = Node("n")
+    publisher = node.create_publisher(String, "leaving", 1)
+    assert wait_for_topic(True)
+    rclpy.shutdown()  # although we still hold the node and the publisher
+    assert wait_for_topic(False), publisher
 
 
 def test_rejects_wrong_types(node):
-    with pytest.raises(TypeError):
-        node.create_publisher(String, "t", "10")
     with pytest.raises(TypeError, match="Expected String"):
         node.create_publisher(String, "t", 10).publish("text")

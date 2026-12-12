@@ -47,4 +47,4 @@ include = ["/src", "/tests", "/examples", "/licenses", "/tools", "/README.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["ros: needs Docker and a real ROS 2 image (set RCLPY_COMPAT_ROS_DISTRO)"]
+markers = ["ros: needs Docker and a real ROS 2 image"]

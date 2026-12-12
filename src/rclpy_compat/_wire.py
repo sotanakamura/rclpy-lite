@@ -13,7 +13,6 @@ import numpy as np
 from cyclonedds.idl import IdlStruct
 from cyclonedds.idl import types as idl
 
-from ._names import dds_type_name
 from .message import Field, fields, is_message
 
 
@@ -44,10 +43,11 @@ def wire_type(cls: Any) -> type[RawSample]:
 @lru_cache(maxsize=None)
 def _idl_struct(cls: Any) -> Any:
     annotations = {name: _idl_type(field) for name, field in fields(cls).items()}
+    package, kind, name = cls.__ros_type__.split("/")
     return types.new_class(
-        cls.__name__ + "_",
+        name + "_",
         (IdlStruct,),
-        {"typename": dds_type_name(cls.__ros_type__)},
+        {"typename": f"{package}::{kind}::dds_::{name}_"},
         lambda namespace: namespace.update(__annotations__=annotations),
     )
 

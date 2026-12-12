@@ -86,19 +86,6 @@ class SetLoggerLevels:
     Response = SetLoggerLevels_Response
 
 
-class SetParametersAtomically_Request(Message):
-    parameters: list[Parameter]
-
-
-class SetParametersAtomically_Response(Message):
-    result: SetParametersResult
-
-
-class SetParametersAtomically:
-    Request = SetParametersAtomically_Request
-    Response = SetParametersAtomically_Response
-
-
 class SetParameters_Request(Message):
     parameters: list[Parameter]
 
@@ -110,3 +97,16 @@ class SetParameters_Response(Message):
 class SetParameters:
     Request = SetParameters_Request
     Response = SetParameters_Response
+
+
+class SetParametersAtomically_Request(Message):
+    parameters: list[Parameter]
+
+
+class SetParametersAtomically_Response(Message):
+    result: SetParametersResult
+
+
+class SetParametersAtomically:
+    Request = SetParametersAtomically_Request
+    Response = SetParametersAtomically_Response

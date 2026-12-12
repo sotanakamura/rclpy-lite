@@ -1,11 +1,9 @@
 """Compare every message with ros2_pyterfaces, an independent implementation.
 
-ros2_pyterfaces is itself tested against real ROS 2 messages. Run with
-ROS_DISTRO=humble to check the definitions of that distribution.
+ros2_pyterfaces is itself tested against real ROS 2 messages.
 """
 
 import importlib
-import os
 import pkgutil
 import random
 
@@ -18,7 +16,7 @@ from helpers import message_from_text
 from msg_parser import INTEGERS
 
 # Has to happen before any of its messages are imported.
-ros2_pyterfaces.DISTRO = ros2_pyterfaces.Distro(os.environ.get("ROS_DISTRO") or "lyrical")
+ros2_pyterfaces.DISTRO = ros2_pyterfaces.Distro("lyrical")
 
 import ros2_pyterfaces.cyclone  # noqa: E402
 
