@@ -42,7 +42,7 @@ class _Writer:
 
     def scalar(self, code: str, value: Any) -> None:
         self.align(_SIZES[code])
-        self.data += struct.pack(code, value)
+        self.data += struct.pack("=" + code, value)  # "=" also makes it check the range
 
     def message(self, message: Any) -> None:
         fields = ros_fields(type(message))
