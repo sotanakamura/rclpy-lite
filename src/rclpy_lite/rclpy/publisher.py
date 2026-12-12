@@ -12,7 +12,7 @@ from .serialization import serialize_message
 
 
 class Publisher:
-    """Create with :meth:`rclpy_lite.node.Node.create_publisher`."""
+    """Create with :meth:`rclpy_lite.rclpy.node.Node.create_publisher`."""
 
     def __init__(
         self, msg_type: type, topic: str, qos_profile: QoSProfile | int, logger: Logger

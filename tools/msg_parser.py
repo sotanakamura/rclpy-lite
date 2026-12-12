@@ -1,4 +1,4 @@
-"""Parser for ``.msg`` and ``.srv`` interface definitions."""
+"""Parser for ``.msg`` files."""
 
 from __future__ import annotations
 
@@ -146,7 +146,7 @@ def _parse_value(field_type: FieldType, text: str) -> Any:
 
 
 def parse_message(type_name: str, text: str) -> MessageSpec:
-    """Parse the contents of a ``.msg`` file, or of one section of a ``.srv`` file."""
+    """Parse the contents of a ``.msg`` file."""
     package = type_name.split("/")[0]
     fields: list[Field] = []
     constants: list[tuple[str, Any]] = []
@@ -175,14 +175,3 @@ def parse_message(type_name: str, text: str) -> MessageSpec:
         except ValueError as error:
             raise InvalidDefinition(f"{type_name}, line {number}: {error}") from None
     return MessageSpec(type_name, tuple(fields), tuple(constants))
-
-
-def parse_service(type_name: str, text: str) -> tuple[MessageSpec, MessageSpec]:
-    """Parse the contents of a ``.srv`` file into its request and response."""
-    sections = re.split(r"^---[ \t]*$", text.replace("\r\n", "\n"), flags=re.MULTILINE)
-    if len(sections) != 2:
-        raise InvalidDefinition(f"{type_name}: expected exactly one '---' line")
-    return (
-        parse_message(f"{type_name}_Request", sections[0]),
-        parse_message(f"{type_name}_Response", sections[1]),
-    )

@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 from numpy.typing import NDArray
 
-from rclpy_lite.msgs import Message
+from rclpy_lite import Message
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "tools"))
 

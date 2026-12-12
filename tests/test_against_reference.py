@@ -14,29 +14,33 @@ from cyclonedds.idl._support import Endianness as NativeEndianness
 from cyclonedds_idl import Endianness
 from helpers import message_from_text
 from msg_parser import INTEGERS
+from update_interfaces import PACKAGES as PACKAGES_BY_REPOSITORY
 
 # Has to happen before any of its messages are imported.
 ros2_pyterfaces.DISTRO = ros2_pyterfaces.Distro("lyrical")
 
 import ros2_pyterfaces.cyclone  # noqa: E402
 
-from rclpy_lite import _wire  # noqa: E402
-from rclpy_lite.message import fields, is_message  # noqa: E402
-from rclpy_lite.serialization import deserialize_message, serialize_message  # noqa: E402
+from rclpy_lite.rclpy import _wire  # noqa: E402
+from rclpy_lite.rclpy.message import fields, is_message  # noqa: E402
+from rclpy_lite.rclpy.serialization import deserialize_message, serialize_message  # noqa: E402
+
+
+PACKAGES = {name for names in PACKAGES_BY_REPOSITORY.values() for name in names}
 
 
 def _reference_classes():
     classes = {}
     package = ros2_pyterfaces.cyclone
     for info in pkgutil.walk_packages(package.__path__, package.__name__ + "."):
-        if not info.name.endswith((".msg", ".srv")):
+        if not info.name.endswith(".msg"):
             continue
         for attribute, value in vars(importlib.import_module(info.name)).items():
             name = getattr(value, "__idl_typename__", "")
             # Attributes with "_" are the variants for individual distributions.
             if attribute.startswith("_") or name.endswith("_Event") or name.count("/") != 2:
                 continue
-            if hasattr(value, "serialize") and not name.startswith("test_msgs/"):
+            if hasattr(value, "serialize") and name.split("/")[0] in PACKAGES:
                 classes[name] = value
     return classes
 
@@ -46,7 +50,7 @@ REFERENCE = _reference_classes()
 
 def our_class(type_name):
     package, kind, name = type_name.split("/")
-    return getattr(importlib.import_module(f"rclpy_lite.msgs.{package}.{kind}"), name)
+    return getattr(importlib.import_module(f"rclpy_lite.{package}.{kind}"), name)
 
 
 EMPTY = "structure_needs_at_least_one_member"  # always 0
@@ -137,7 +141,7 @@ def test_every_kind_of_field_matches_cyclonedds():
 
 
 def test_reference_is_complete():
-    assert len(REFERENCE) > 200
+    assert len(REFERENCE) > 100
 
 
 @pytest.mark.parametrize("type_name", sorted(REFERENCE))

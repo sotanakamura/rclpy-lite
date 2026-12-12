@@ -8,14 +8,14 @@ from array import array
 import numpy as np
 import pytest
 from helpers import message_from_text
-from msg_parser import InvalidDefinition, parse_message, parse_service
+from msg_parser import InvalidDefinition, parse_message
 
-from rclpy_lite import _wire, msgs
-from rclpy_lite.msgs.geometry_msgs.msg import Point, Pose, Twist
-from rclpy_lite.msgs.sensor_msgs.msg import Image, Imu, LaserScan, PointField
-from rclpy_lite.msgs.std_msgs.msg import ByteMultiArray, Float32, Header, String
-from rclpy_lite.msgs.std_srvs.srv import SetBool
-from rclpy_lite.serialization import deserialize_message, serialize_message
+import rclpy_lite
+from rclpy_lite.geometry_msgs.msg import Point, Pose, Twist
+from rclpy_lite.sensor_msgs.msg import Image, Imu, LaserScan, PointField
+from rclpy_lite.std_msgs.msg import ByteMultiArray, Float32, Header, String
+from rclpy_lite.rclpy import _wire
+from rclpy_lite.rclpy.serialization import deserialize_message, serialize_message
 
 Lists = message_from_text(
     "my_msgs/msg/Lists", "bool[3] flags\nstring[] names\nint32[<=3] bounded\nstring<=2 short"
@@ -31,20 +31,13 @@ def received(message):
     return deserialize_message(serialize_message(message), type(message))
 
 
-def test_every_bundled_interface_works():
-    classes = set()
-    for info in pkgutil.walk_packages(msgs.__path__, msgs.__name__ + "."):
-        module = importlib.import_module(info.name)
-        for value in vars(module).values():
-            if getattr(value, "__module__", "") != module.__name__:
-                continue  # an import
-            if hasattr(value, "__ros_type__"):
-                classes.add(value)
-            else:
-                assert {value.Request, value.Response} <= {
-                    getattr(module, f"{value.__name__}_{part}") for part in ("Request", "Response")
-                }
-    assert len(classes) > 200
+def test_every_bundled_message_works():
+    classes = []
+    for info in pkgutil.walk_packages(rclpy_lite.__path__, "rclpy_lite."):
+        if info.name.endswith(".msg"):
+            module = importlib.import_module(info.name)
+            classes += [c for c in vars(module).values() if getattr(c, "__module__", "") == info.name]
+    assert len(classes) > 100
     for cls in classes:
         assert received(cls()) == cls()
         _wire.wire_type(cls).__idl__.fill_type_data()
@@ -173,8 +166,6 @@ def test_parser():
     assert (names.type.string_bound, names.type.sequence_bound) == (5, 3)
     assert (c.type.base, header.type.base) == ("uint8", "std_msgs/msg/Header")
     assert other.type.base == "p/msg/M2"
-    request, response = parse_service("p/srv/S", "int32 a\n---\n")
-    assert len(request.fields) == 1 and not response.fields
 
 
 @pytest.mark.parametrize(
@@ -185,14 +176,3 @@ def test_parser():
 def test_parser_errors_name_the_line(text):
     with pytest.raises(InvalidDefinition, match="p/msg/M, line"):
         parse_message("p/msg/M", text)
-
-
-def test_star_import_and_dir():
-    import rclpy_lite.msgs.std_srvs.srv as srv
-
-    namespace = {}
-    exec("from rclpy_lite.msgs.std_srvs.srv import *", namespace)
-    assert namespace["SetBool"] is SetBool
-    assert "Trigger" in dir(srv)
-    with pytest.raises(ImportError):
-        from rclpy_lite.msgs.std_msgs.msg import Strin  # noqa: F401

@@ -31,7 +31,7 @@ def init(*, args: Any = None, domain_id: int | None = None) -> None:
 
 def participant() -> DomainParticipant:
     if not _participant:
-        raise RuntimeError("call rclpy_lite.init() first")
+        raise RuntimeError("call rclpy.init() first")
     return _participant
 
 

@@ -43,8 +43,8 @@ class Message:
         path = cls.__module__.split(".")
         if "__ros_type__" in vars(cls):
             return
-        if len(path) > 1 and path[-1] in ("msg", "srv"):
-            cls.__ros_type__ = f"{path[-2]}/{path[-1]}/{cls.__name__}"
+        if len(path) > 1 and path[-1] == "msg":
+            cls.__ros_type__ = f"{path[-2]}/msg/{cls.__name__}"
         elif not cls.__ros_type__:
             raise TypeError(
                 f"Move {cls.__name__} to <package>/msg.py, or give it a type name: "

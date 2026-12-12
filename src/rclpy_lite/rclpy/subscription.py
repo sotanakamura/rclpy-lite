@@ -14,7 +14,7 @@ from .serialization import deserialize_message
 
 
 class Subscription:
-    """Create with :meth:`rclpy_lite.node.Node.create_subscription`."""
+    """Create with :meth:`rclpy_lite.rclpy.node.Node.create_subscription`."""
 
     def __init__(
         self,

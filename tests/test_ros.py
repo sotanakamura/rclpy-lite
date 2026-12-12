@@ -7,11 +7,11 @@ import time
 
 import pytest
 
-import rclpy_lite as rclpy
-from rclpy_lite.msgs.geometry_msgs.msg import Twist
-from rclpy_lite.msgs.sensor_msgs.msg import JointState
-from rclpy_lite.msgs.std_msgs.msg import String
-from rclpy_lite.qos import qos_profile_sensor_data
+from rclpy_lite import rclpy
+from rclpy_lite.geometry_msgs.msg import Twist
+from rclpy_lite.sensor_msgs.msg import JointState
+from rclpy_lite.std_msgs.msg import String
+from rclpy_lite.rclpy.qos import qos_profile_sensor_data
 
 pytestmark = [
     pytest.mark.ros,

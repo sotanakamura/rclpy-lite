@@ -4,6 +4,7 @@ Talk to ROS 2 Lyrical nodes from plain Python, with an API modelled on `rclpy`.
 
 - **No ROS installation needed.** `pip install` is all it takes, on Windows, macOS and Linux.
 - **Direct DDS communication** through [Cyclone DDS](https://cyclonedds.io). No bridge or extra process on the ROS side.
+- **Topics only.** Services and actions are not supported.
 - **A subset of rclpy, not a full replacement.** This is an unofficial project, not affiliated with or endorsed by the ROS project.
 
 > **Pre-alpha.** The API may still change.
@@ -15,9 +16,9 @@ Talk to ROS 2 Lyrical nodes from plain Python, with an API modelled on `rclpy`.
 | Top level | `init`, `shutdown`, `ok`, `spin`, `spin_once` |
 | `Node` | `create_publisher`, `create_subscription`, `create_timer`, the matching `destroy_*`, `get_logger` (a standard `logging.Logger`), `get_clock().now().to_msg()` |
 | `QoSProfile` | `depth`, `history`, `reliability`, `durability`, and the preset `qos_profile_sensor_data` |
-| Messages | The official packages, under `rclpy_lite.msgs`; your own, as classes; `serialize_message`, `deserialize_message` |
+| Messages | The official packages below; your own, as classes; `serialize_message`, `deserialize_message` |
 
-**Not available:** executors, services, parameters, showing up in `ros2 node list`, actions, lifecycle nodes,
+**Not available:** services, actions, parameters, executors, showing up in `ros2 node list`, lifecycle nodes,
 `--ros-args` remapping, namespaces, simulated time. Topics do show up in `ros2 topic list`.
 
 Call `shutdown` from the thread that spins. Publishing from other threads is fine.
@@ -34,12 +35,12 @@ Python 3.11 to 3.13. Python 3.14 has to wait for Cyclone DDS wheels.
 
 ## Use
 
-Change the imports; the rest looks like ordinary rclpy code.
+Put `rclpy_lite.` in front of the packages you import; the rest looks like ordinary rclpy code.
 
 ```python
-import rclpy_lite as rclpy
-from rclpy_lite.node import Node
-from rclpy_lite.msgs.std_msgs.msg import String
+from rclpy_lite import rclpy
+from rclpy_lite.rclpy.node import Node
+from rclpy_lite.std_msgs.msg import String
 
 
 class Listener(Node):
@@ -70,7 +71,10 @@ ros2 topic pub /chatter std_msgs/msg/String "{data: hello}"
 
 ### Messages
 
-The official interface packages (`std_msgs`, `geometry_msgs`, `sensor_msgs`, `nav_msgs`, `tf2_msgs`, ...) are bundled.
+These packages are bundled: `builtin_interfaces`, `diagnostic_msgs`, `geometry_msgs`, `nav_msgs`, `rcl_interfaces`,
+`rosgraph_msgs`, `sensor_msgs`, `shape_msgs`, `std_msgs`, `stereo_msgs`, `tf2_msgs`, `trajectory_msgs` and
+`visualization_msgs`.
+
 Arrays of numbers are NumPy arrays, of one dimension, when you receive them. You can assign NumPy arrays of any shape,
 lists or `bytes`: `Image(data=frame)` works with an OpenCV frame.
 
@@ -88,8 +92,8 @@ from typing import Annotated
 
 from numpy import float32, uint8
 from numpy.typing import NDArray
-from rclpy_lite.msgs import Message
-from rclpy_lite.msgs.std_msgs.msg import Header
+from rclpy_lite import Message
+from rclpy_lite.std_msgs.msg import Header
 
 
 class Motor(Message):
@@ -151,5 +155,5 @@ The tests marked `ros` talk to a real ROS 2 in Docker. They run in CI, and local
 
 ## License
 
-MIT. The message classes in `src/rclpy_lite/msgs` are generated from the interface definitions of the ROS 2
+MIT. The message classes in `src/rclpy_lite/*_msgs` and `*_interfaces` are generated from the interface definitions of the ROS 2
 project, which have their own licenses, Apache-2.0 or BSD-3-Clause; see [licenses/](https://github.com/sotanakamura/rclpy-lite/tree/main/licenses).

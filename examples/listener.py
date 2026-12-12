@@ -1,8 +1,8 @@
 """Print /chatter. On the ROS 2 side: ros2 run demo_nodes_cpp talker"""
 
-import rclpy_lite as rclpy
-from rclpy_lite.msgs.std_msgs.msg import String
-from rclpy_lite.node import Node
+from rclpy_lite import rclpy
+from rclpy_lite.rclpy.node import Node
+from rclpy_lite.std_msgs.msg import String
 
 
 class Listener(Node):

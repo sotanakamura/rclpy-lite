@@ -3,7 +3,7 @@
 import time
 from dataclasses import dataclass
 
-from .msgs.builtin_interfaces.msg import Time as TimeMsg
+from ..builtin_interfaces.msg import Time as TimeMsg
 
 
 @dataclass
