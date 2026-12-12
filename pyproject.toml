@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "rclpy-lite"
-version = "0.1.0"
+version = "0.2.0"
 description = "Talk to ROS 2 nodes with an rclpy-style API, without installing ROS (pure pip, Cyclone DDS)"
 readme = "README.md"
 # The classes generated from official interface definitions keep their licenses.
