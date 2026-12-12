@@ -6,8 +6,7 @@ Talk to ROS 2 nodes from plain Python, with an API modelled on `rclpy`.
 - **Direct DDS communication** through [Cyclone DDS](https://cyclonedds.io). No bridge or extra process on the ROS side.
 - **A subset of rclpy, not a full replacement.** This is an unofficial project, not affiliated with or endorsed by the ROS project.
 
-> [!WARNING]
-> Pre-alpha. The API may still change.
+> **Pre-alpha.** The API may still change.
 
 ## Supported API
 
@@ -64,7 +63,7 @@ Then, on the ROS 2 machine:
 ros2 topic pub /chatter std_msgs/msg/String "{data: hello}"
 ```
 
-[examples/](examples) has a complete talker and listener.
+[examples/](https://github.com/sotanakamura/rclpy-compat/tree/main/examples) has a complete talker and listener.
 
 ### Messages
 
@@ -147,4 +146,4 @@ The tests marked `ros` talk to a real ROS 2 in Docker. They run in CI, and local
 ## License
 
 MIT. The message classes in `src/rclpy_compat/msgs` are generated from the interface definitions of the ROS 2
-project, which have their own licenses, Apache-2.0 or BSD-3-Clause; see [licenses/](licenses).
+project, which have their own licenses, Apache-2.0 or BSD-3-Clause; see [licenses/](https://github.com/sotanakamura/rclpy-compat/tree/main/licenses).
