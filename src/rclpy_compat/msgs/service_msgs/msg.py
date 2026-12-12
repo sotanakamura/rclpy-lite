@@ -5,10 +5,6 @@ from numpy.typing import NDArray
 from .. import Message
 from ..builtin_interfaces.msg import Time
 
-__all__ = [
-    "ServiceEventInfo",
-]
-
 
 class ServiceEventInfo(Message):
     REQUEST_SENT = 0

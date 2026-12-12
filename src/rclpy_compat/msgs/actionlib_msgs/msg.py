@@ -4,12 +4,6 @@ from .. import Message
 from ..builtin_interfaces.msg import Time
 from ..std_msgs.msg import Header
 
-__all__ = [
-    "GoalID",
-    "GoalStatus",
-    "GoalStatusArray",
-]
-
 
 class GoalID(Message):
     stamp: Time

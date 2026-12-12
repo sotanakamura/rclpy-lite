@@ -3,12 +3,6 @@ from numpy import uint64
 from .. import Message
 from ..visualization_msgs.msg import InteractiveMarker
 
-__all__ = [
-    "GetInteractiveMarkers",
-    "GetInteractiveMarkers_Request",
-    "GetInteractiveMarkers_Response",
-]
-
 
 class GetInteractiveMarkers_Request(Message):
     pass

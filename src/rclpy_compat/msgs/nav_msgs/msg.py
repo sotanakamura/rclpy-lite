@@ -6,17 +6,6 @@ from ..builtin_interfaces.msg import Time
 from ..geometry_msgs.msg import Accel, Point, Pose, PoseStamped, PoseWithCovariance, Twist, TwistWithCovariance, Wrench
 from ..std_msgs.msg import Header
 
-__all__ = [
-    "Goals",
-    "GridCells",
-    "MapMetaData",
-    "OccupancyGrid",
-    "Odometry",
-    "Path",
-    "Trajectory",
-    "TrajectoryPoint",
-]
-
 
 class Goals(Message):
     header: Header

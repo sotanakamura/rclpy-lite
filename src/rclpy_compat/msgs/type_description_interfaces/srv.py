@@ -2,12 +2,6 @@
 from .. import Message
 from ..type_description_interfaces.msg import KeyValue, TypeDescription, TypeSource
 
-__all__ = [
-    "GetTypeDescription",
-    "GetTypeDescription_Request",
-    "GetTypeDescription_Response",
-]
-
 
 class GetTypeDescription_Request(Message):
     type_name: str

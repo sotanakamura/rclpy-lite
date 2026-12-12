@@ -2,15 +2,6 @@
 from .. import Message
 from ..diagnostic_msgs.msg import DiagnosticStatus
 
-__all__ = [
-    "AddDiagnostics",
-    "AddDiagnostics_Request",
-    "AddDiagnostics_Response",
-    "SelfTest",
-    "SelfTest_Request",
-    "SelfTest_Response",
-]
-
 
 class AddDiagnostics_Request(Message):
     load_namespace: str

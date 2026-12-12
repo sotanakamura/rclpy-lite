@@ -4,21 +4,6 @@ from .. import Message
 from ..geometry_msgs.msg import PoseStamped, PoseWithCovarianceStamped
 from ..nav_msgs.msg import OccupancyGrid, Path
 
-__all__ = [
-    "GetMap",
-    "GetMap_Request",
-    "GetMap_Response",
-    "GetPlan",
-    "GetPlan_Request",
-    "GetPlan_Response",
-    "LoadMap",
-    "LoadMap_Request",
-    "LoadMap_Response",
-    "SetMap",
-    "SetMap_Request",
-    "SetMap_Response",
-]
-
 
 class GetMap_Request(Message):
     pass

@@ -5,13 +5,6 @@ from ..._distro import DISTRO
 from .. import Message
 from ..builtin_interfaces.msg import Time
 
-__all__ = [
-    "State",
-    "Transition",
-    "TransitionDescription",
-    "TransitionEvent",
-]
-
 
 class State(Message):
     PRIMARY_STATE_UNKNOWN = 0

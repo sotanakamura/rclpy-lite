@@ -4,10 +4,6 @@ from .. import Message
 from ..sensor_msgs.msg import Image, RegionOfInterest
 from ..std_msgs.msg import Header
 
-__all__ = [
-    "DisparityImage",
-]
-
 
 class DisparityImage(Message):
     header: Header

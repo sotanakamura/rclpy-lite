@@ -35,7 +35,9 @@ def test_every_bundled_interface_works():
     classes = set()
     for info in pkgutil.walk_packages(msgs.__path__, msgs.__name__ + "."):
         module = importlib.import_module(info.name)
-        for value in (getattr(module, name) for name in getattr(module, "__all__", ())):
+        for value in vars(module).values():
+            if getattr(value, "__module__", "") != module.__name__:
+                continue  # an import
             if hasattr(value, "__ros_type__"):
                 classes.add(value)
             else:

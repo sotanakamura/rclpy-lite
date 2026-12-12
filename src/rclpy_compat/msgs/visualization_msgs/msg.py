@@ -9,21 +9,6 @@ from ..geometry_msgs.msg import Point, Pose, Quaternion, Vector3
 from ..sensor_msgs.msg import CompressedImage
 from ..std_msgs.msg import ColorRGBA, Header
 
-__all__ = [
-    "ImageMarker",
-    "InteractiveMarker",
-    "InteractiveMarkerControl",
-    "InteractiveMarkerFeedback",
-    "InteractiveMarkerInit",
-    "InteractiveMarkerPose",
-    "InteractiveMarkerUpdate",
-    "Marker",
-    "MarkerArray",
-    "MenuEntry",
-    "MeshFile",
-    "UVCoordinate",
-]
-
 
 class ImageMarker(Message):
     CIRCLE = 0

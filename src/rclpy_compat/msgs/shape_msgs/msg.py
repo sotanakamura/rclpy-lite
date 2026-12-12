@@ -5,13 +5,6 @@ from numpy.typing import NDArray
 from .. import Message
 from ..geometry_msgs.msg import Point, Polygon
 
-__all__ = [
-    "Mesh",
-    "MeshTriangle",
-    "Plane",
-    "SolidPrimitive",
-]
-
 
 class MeshTriangle(Message):
     vertex_indices: Annotated[NDArray[uint32], 3]

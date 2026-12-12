@@ -3,12 +3,6 @@ from numpy import float64, uint8
 from .. import Message
 from ..builtin_interfaces.msg import Time
 
-__all__ = [
-    "MetricsMessage",
-    "StatisticDataPoint",
-    "StatisticDataType",
-]
-
 
 class StatisticDataPoint(Message):
     data_type: uint8

@@ -4,12 +4,6 @@ from .. import Message
 from ..builtin_interfaces.msg import Time
 from ..unique_identifier_msgs.msg import UUID
 
-__all__ = [
-    "GoalInfo",
-    "GoalStatus",
-    "GoalStatusArray",
-]
-
 
 class GoalInfo(Message):
     goal_id: UUID

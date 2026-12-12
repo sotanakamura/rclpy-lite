@@ -4,10 +4,6 @@ from numpy import uint8
 from numpy.typing import NDArray
 from .. import Message
 
-__all__ = [
-    "UUID",
-]
-
 
 class UUID(Message):
     uuid: Annotated[NDArray[uint8], 16]

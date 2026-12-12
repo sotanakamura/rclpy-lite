@@ -2,12 +2,6 @@
 from .. import Message
 from ..sensor_msgs.msg import CameraInfo
 
-__all__ = [
-    "SetCameraInfo",
-    "SetCameraInfo_Request",
-    "SetCameraInfo_Response",
-]
-
 
 class SetCameraInfo_Request(Message):
     camera_info: CameraInfo

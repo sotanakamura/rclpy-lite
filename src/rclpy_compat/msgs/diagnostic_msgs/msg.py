@@ -2,12 +2,6 @@
 from .. import Message
 from ..std_msgs.msg import Header
 
-__all__ = [
-    "DiagnosticArray",
-    "DiagnosticStatus",
-    "KeyValue",
-]
-
 
 class KeyValue(Message):
     key: str

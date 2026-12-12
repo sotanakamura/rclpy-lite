@@ -3,12 +3,6 @@ from numpy import int8
 from .. import Message
 from ..action_msgs.msg import GoalInfo
 
-__all__ = [
-    "CancelGoal",
-    "CancelGoal_Request",
-    "CancelGoal_Response",
-]
-
 
 class CancelGoal_Request(Message):
     goal_info: GoalInfo

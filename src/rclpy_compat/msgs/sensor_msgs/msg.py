@@ -8,36 +8,6 @@ from ..builtin_interfaces.msg import Time
 from ..geometry_msgs.msg import Point32, Quaternion, Transform, Twist, Vector3, Wrench
 from ..std_msgs.msg import Header
 
-__all__ = [
-    "BatteryState",
-    "CameraInfo",
-    "ChannelFloat32",
-    "CompressedImage",
-    "FluidPressure",
-    "Illuminance",
-    "Image",
-    "Imu",
-    "JointState",
-    "Joy",
-    "JoyFeedback",
-    "JoyFeedbackArray",
-    "LaserEcho",
-    "LaserScan",
-    "MagneticField",
-    "MultiDOFJointState",
-    "MultiEchoLaserScan",
-    "NavSatFix",
-    "NavSatStatus",
-    "PointCloud",
-    "PointCloud2",
-    "PointField",
-    "Range",
-    "RegionOfInterest",
-    "RelativeHumidity",
-    "Temperature",
-    "TimeReference",
-]
-
 
 if TYPE_CHECKING or DISTRO not in ("humble",):
 

@@ -6,13 +6,6 @@ from ..builtin_interfaces.msg import Duration
 from ..geometry_msgs.msg import Transform, Twist
 from ..std_msgs.msg import Header
 
-__all__ = [
-    "JointTrajectory",
-    "JointTrajectoryPoint",
-    "MultiDOFJointTrajectory",
-    "MultiDOFJointTrajectoryPoint",
-]
-
 
 class JointTrajectoryPoint(Message):
     positions: NDArray[float64]
