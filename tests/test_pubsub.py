@@ -13,18 +13,18 @@ from cyclonedds.core import InstanceState
 from cyclonedds.domain import DomainParticipant
 from cyclonedds.qos import Policy
 
-import rclpy_compat as rclpy
-from rclpy_compat import logging
-from rclpy_compat.msgs import Message
-from rclpy_compat.msgs.sensor_msgs.msg import Image, JointState
-from rclpy_compat.msgs.std_msgs.msg import Empty, Header, String
-from rclpy_compat.qos import (
+import rclpy_lite as rclpy
+from rclpy_lite import logging
+from rclpy_lite.msgs import Message
+from rclpy_lite.msgs.sensor_msgs.msg import Image, JointState
+from rclpy_lite.msgs.std_msgs.msg import Empty, Header, String
+from rclpy_lite.qos import (
     DurabilityPolicy,
     QoSProfile,
     ReliabilityPolicy,
     qos_profile_sensor_data,
 )
-from rclpy_compat.node import Node
+from rclpy_lite.node import Node
 
 
 class Part(Message):

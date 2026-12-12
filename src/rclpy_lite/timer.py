@@ -3,7 +3,7 @@ from typing import Any, Callable
 
 
 class Timer:
-    """Create with :meth:`rclpy_compat.node.Node.create_timer`."""
+    """Create with :meth:`rclpy_lite.node.Node.create_timer`."""
 
     def __init__(self, period: float, callback: Callable[[], Any]) -> None:
         self.callback = callback

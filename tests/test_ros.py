@@ -7,11 +7,11 @@ import time
 
 import pytest
 
-import rclpy_compat as rclpy
-from rclpy_compat.msgs.geometry_msgs.msg import Twist
-from rclpy_compat.msgs.sensor_msgs.msg import JointState
-from rclpy_compat.msgs.std_msgs.msg import String
-from rclpy_compat.qos import qos_profile_sensor_data
+import rclpy_lite as rclpy
+from rclpy_lite.msgs.geometry_msgs.msg import Twist
+from rclpy_lite.msgs.sensor_msgs.msg import JointState
+from rclpy_lite.msgs.std_msgs.msg import String
+from rclpy_lite.qos import qos_profile_sensor_data
 
 pytestmark = [
     pytest.mark.ros,
@@ -42,7 +42,7 @@ def finish(process, node):
 @pytest.mark.parametrize(
     ("msg", "type_name", "expected"),
     [
-        (String(data="from compat"), "std_msgs/msg/String", "data: from compat"),
+        (String(data="from lite"), "std_msgs/msg/String", "data: from lite"),
         (JointState(name=["elbow"], position=[1.5]), "sensor_msgs/msg/JointState", "- elbow"),
     ],
 )

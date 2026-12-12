@@ -7,12 +7,12 @@ from helpers import message_from_text
 from numpy import float32, float64, int32, uint8
 from numpy.typing import NDArray
 
-from rclpy_compat import _wire
-from rclpy_compat.message import fields
-from rclpy_compat.msgs import Message
-from rclpy_compat.msgs.geometry_msgs.msg import Pose
-from rclpy_compat.msgs.std_msgs.msg import Header
-from rclpy_compat.serialization import deserialize_message, serialize_message
+from rclpy_lite import _wire
+from rclpy_lite.message import fields
+from rclpy_lite.msgs import Message
+from rclpy_lite.msgs.geometry_msgs.msg import Pose
+from rclpy_lite.msgs.std_msgs.msg import Header
+from rclpy_lite.serialization import deserialize_message, serialize_message
 
 
 class Part(Message):
@@ -115,7 +115,7 @@ def test_fields_without_default_start_empty():
 def test_type_name_comes_from_the_module(tmp_path, monkeypatch):
     (tmp_path / "my_robot_msgs").mkdir()
     (tmp_path / "my_robot_msgs" / "msg.py").write_text(
-        "from rclpy_compat.msgs import Message\nclass Stop(Message):\n    now: bool\n"
+        "from rclpy_lite.msgs import Message\nclass Stop(Message):\n    now: bool\n"
     )
     monkeypatch.syspath_prepend(tmp_path)
     from my_robot_msgs.msg import Stop

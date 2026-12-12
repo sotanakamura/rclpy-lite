@@ -1,8 +1,8 @@
 """Publish to /chatter. On the ROS 2 side: ros2 topic echo /chatter"""
 
-import rclpy_compat as rclpy
-from rclpy_compat.msgs.std_msgs.msg import String
-from rclpy_compat.node import Node
+import rclpy_lite as rclpy
+from rclpy_lite.msgs.std_msgs.msg import String
+from rclpy_lite.node import Node
 
 
 class Talker(Node):

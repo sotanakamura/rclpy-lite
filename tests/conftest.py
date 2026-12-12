@@ -6,8 +6,8 @@ import pytest
 # Keep test traffic away from any ROS 2 system on the network's default domain.
 os.environ["ROS_DOMAIN_ID"] = "87"
 
-import rclpy_compat as rclpy  # noqa: E402
-from rclpy_compat.node import Node  # noqa: E402
+import rclpy_lite as rclpy  # noqa: E402
+from rclpy_lite.node import Node  # noqa: E402
 
 
 @pytest.fixture

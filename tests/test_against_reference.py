@@ -20,9 +20,9 @@ ros2_pyterfaces.DISTRO = ros2_pyterfaces.Distro("lyrical")
 
 import ros2_pyterfaces.cyclone  # noqa: E402
 
-from rclpy_compat import _wire  # noqa: E402
-from rclpy_compat.message import fields, is_message  # noqa: E402
-from rclpy_compat.serialization import deserialize_message, serialize_message  # noqa: E402
+from rclpy_lite import _wire  # noqa: E402
+from rclpy_lite.message import fields, is_message  # noqa: E402
+from rclpy_lite.serialization import deserialize_message, serialize_message  # noqa: E402
 
 
 def _reference_classes():
@@ -46,7 +46,7 @@ REFERENCE = _reference_classes()
 
 def our_class(type_name):
     package, kind, name = type_name.split("/")
-    return getattr(importlib.import_module(f"rclpy_compat.msgs.{package}.{kind}"), name)
+    return getattr(importlib.import_module(f"rclpy_lite.msgs.{package}.{kind}"), name)
 
 
 EMPTY = "structure_needs_at_least_one_member"  # always 0

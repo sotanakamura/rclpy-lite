@@ -1,4 +1,4 @@
-"""Regenerate src/rclpy_compat/msgs from the official ROS 2 interface definitions.
+"""Regenerate src/rclpy_lite/msgs from the official ROS 2 interface definitions.
 
     python tools/update_interfaces.py
 
@@ -25,7 +25,7 @@ from msg_parser import (
 )
 
 ROOT = Path(__file__).resolve().parent.parent
-OUTPUT = ROOT / "src" / "rclpy_compat" / "msgs"
+OUTPUT = ROOT / "src" / "rclpy_lite" / "msgs"
 LICENSES = ROOT / "licenses"
 
 REPOSITORIES = (

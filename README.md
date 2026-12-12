@@ -1,4 +1,4 @@
-# rclpy-compat
+# rclpy-lite
 
 Talk to ROS 2 Lyrical nodes from plain Python, with an API modelled on `rclpy`.
 
@@ -15,7 +15,7 @@ Talk to ROS 2 Lyrical nodes from plain Python, with an API modelled on `rclpy`.
 | Top level | `init`, `shutdown`, `ok`, `spin`, `spin_once` |
 | `Node` | `create_publisher`, `create_subscription`, `create_timer`, the matching `destroy_*`, `get_logger` (a standard `logging.Logger`), `get_clock().now().to_msg()` |
 | `QoSProfile` | `depth`, `history`, `reliability`, `durability`, and the preset `qos_profile_sensor_data` |
-| Messages | The official packages, under `rclpy_compat.msgs`; your own, as classes; `serialize_message`, `deserialize_message` |
+| Messages | The official packages, under `rclpy_lite.msgs`; your own, as classes; `serialize_message`, `deserialize_message` |
 
 **Not available:** executors, services, parameters, showing up in `ros2 node list`, actions, lifecycle nodes,
 `--ros-args` remapping, namespaces, simulated time. Topics do show up in `ros2 topic list`.
@@ -27,7 +27,7 @@ Other ROS 2 releases are not tested. Most messages are the same there, but a few
 ## Install
 
 ```
-pip install rclpy-compat
+pip install rclpy-lite
 ```
 
 Python 3.11 to 3.13. Python 3.14 has to wait for Cyclone DDS wheels.
@@ -37,9 +37,9 @@ Python 3.11 to 3.13. Python 3.14 has to wait for Cyclone DDS wheels.
 Change the imports; the rest looks like ordinary rclpy code.
 
 ```python
-import rclpy_compat as rclpy
-from rclpy_compat.node import Node
-from rclpy_compat.msgs.std_msgs.msg import String
+import rclpy_lite as rclpy
+from rclpy_lite.node import Node
+from rclpy_lite.msgs.std_msgs.msg import String
 
 
 class Listener(Node):
@@ -66,7 +66,7 @@ Then, on the ROS 2 machine:
 ros2 topic pub /chatter std_msgs/msg/String "{data: hello}"
 ```
 
-[examples/](https://github.com/sotanakamura/rclpy-compat/tree/main/examples) has a complete talker and listener.
+[examples/](https://github.com/sotanakamura/rclpy-lite/tree/main/examples) has a complete talker and listener.
 
 ### Messages
 
@@ -88,8 +88,8 @@ from typing import Annotated
 
 from numpy import float32, uint8
 from numpy.typing import NDArray
-from rclpy_compat.msgs import Message
-from rclpy_compat.msgs.std_msgs.msg import Header
+from rclpy_lite.msgs import Message
+from rclpy_lite.msgs.std_msgs.msg import Header
 
 
 class Motor(Message):
@@ -151,5 +151,5 @@ The tests marked `ros` talk to a real ROS 2 in Docker. They run in CI, and local
 
 ## License
 
-MIT. The message classes in `src/rclpy_compat/msgs` are generated from the interface definitions of the ROS 2
-project, which have their own licenses, Apache-2.0 or BSD-3-Clause; see [licenses/](https://github.com/sotanakamura/rclpy-compat/tree/main/licenses).
+MIT. The message classes in `src/rclpy_lite/msgs` are generated from the interface definitions of the ROS 2
+project, which have their own licenses, Apache-2.0 or BSD-3-Clause; see [licenses/](https://github.com/sotanakamura/rclpy-lite/tree/main/licenses).

@@ -2,7 +2,7 @@ import time
 
 import pytest
 
-from rclpy_compat.msgs.std_msgs.msg import String
+from rclpy_lite.msgs.std_msgs.msg import String
 
 
 @pytest.mark.parametrize("topic", ["robot/chatter", "/robot/chatter"])

@@ -3,7 +3,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "rclpy-compat"
+name = "rclpy-lite"
 version = "0.0.1"
 description = "Talk to ROS 2 nodes with an rclpy-style API, without installing ROS (pure pip, Cyclone DDS)"
 readme = "README.md"
@@ -36,11 +36,11 @@ dependencies = [
 dev = ["pytest>=8", "ros2_pyterfaces[cyclone]==0.3.0"]
 
 [project.urls]
-Homepage = "https://github.com/sotanakamura/rclpy-compat"
-Issues = "https://github.com/sotanakamura/rclpy-compat/issues"
+Homepage = "https://github.com/sotanakamura/rclpy-lite"
+Issues = "https://github.com/sotanakamura/rclpy-lite/issues"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/rclpy_compat"]
+packages = ["src/rclpy_lite"]
 
 [tool.hatch.build.targets.sdist]
 include = ["/src", "/tests", "/examples", "/licenses", "/tools", "/README.md"]

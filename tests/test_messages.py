@@ -10,12 +10,12 @@ import pytest
 from helpers import message_from_text
 from msg_parser import InvalidDefinition, parse_message, parse_service
 
-from rclpy_compat import _wire, msgs
-from rclpy_compat.msgs.geometry_msgs.msg import Point, Pose, Twist
-from rclpy_compat.msgs.sensor_msgs.msg import Image, Imu, LaserScan, PointField
-from rclpy_compat.msgs.std_msgs.msg import ByteMultiArray, Float32, Header, String
-from rclpy_compat.msgs.std_srvs.srv import SetBool
-from rclpy_compat.serialization import deserialize_message, serialize_message
+from rclpy_lite import _wire, msgs
+from rclpy_lite.msgs.geometry_msgs.msg import Point, Pose, Twist
+from rclpy_lite.msgs.sensor_msgs.msg import Image, Imu, LaserScan, PointField
+from rclpy_lite.msgs.std_msgs.msg import ByteMultiArray, Float32, Header, String
+from rclpy_lite.msgs.std_srvs.srv import SetBool
+from rclpy_lite.serialization import deserialize_message, serialize_message
 
 Lists = message_from_text(
     "my_msgs/msg/Lists", "bool[3] flags\nstring[] names\nint32[<=3] bounded\nstring<=2 short"
@@ -188,11 +188,11 @@ def test_parser_errors_name_the_line(text):
 
 
 def test_star_import_and_dir():
-    import rclpy_compat.msgs.std_srvs.srv as srv
+    import rclpy_lite.msgs.std_srvs.srv as srv
 
     namespace = {}
-    exec("from rclpy_compat.msgs.std_srvs.srv import *", namespace)
+    exec("from rclpy_lite.msgs.std_srvs.srv import *", namespace)
     assert namespace["SetBool"] is SetBool
     assert "Trigger" in dir(srv)
     with pytest.raises(ImportError):
-        from rclpy_compat.msgs.std_msgs.msg import Strin  # noqa: F401
+        from rclpy_lite.msgs.std_msgs.msg import Strin  # noqa: F401
