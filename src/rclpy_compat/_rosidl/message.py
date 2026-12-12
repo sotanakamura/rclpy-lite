@@ -35,7 +35,7 @@ byte = Annotated[bytes, "byte"]
 
 # What a field with numbers holds in a received message. "Any" is there because
 # lists, NumPy arrays and so on can be assigned as well.
-Array: TypeAlias = array[Any] | Any  # for T[] and T[<=N]
+Array: TypeAlias = array | Any  # for T[] and T[<=N]
 FixedArray: TypeAlias = np.ndarray | Any  # for T[N]
 
 # The type codes shared by struct, array.array and numpy.
