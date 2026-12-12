@@ -15,7 +15,12 @@ class Publisher:
     """Create with :meth:`rclpy_lite.rclpy.node.Node.create_publisher`."""
 
     def __init__(
-        self, msg_type: type, topic: str, qos_profile: QoSProfile | int, logger: Logger
+        self,
+        msg_type: type,
+        topic: str,
+        qos_profile: QoSProfile | int,
+        logger: Logger,
+        prefix: str = "rt",
     ) -> None:
         self.msg_type = msg_type
         self.topic_name = topic
@@ -23,7 +28,7 @@ class Publisher:
         participant = _runtime.participant()
         self._writer = DataWriter(
             participant,
-            Topic(participant, "rt" + topic, _wire.wire_type(msg_type)),
+            Topic(participant, prefix + topic, _wire.wire_type(msg_type)),
             qos=to_dds_qos(qos_profile, _wire.type_hash_user_data(msg_type)),
         )
 

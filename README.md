@@ -18,8 +18,9 @@ Talk to ROS 2 Lyrical nodes from plain Python, with an API modelled on `rclpy`.
 | `QoSProfile` | `depth`, `history`, `reliability`, `durability`, and the preset `qos_profile_sensor_data` |
 | Messages | The official packages below; your own, as classes; `serialize_message`, `deserialize_message` |
 
-**Not available:** services, actions, parameters, executors, showing up in `ros2 node list`, lifecycle nodes,
-`--ros-args` remapping, namespaces, simulated time. Topics do show up in `ros2 topic list`.
+**Not available:** services, actions, parameters, executors, lifecycle nodes,
+`--ros-args` remapping, namespaces, simulated time. Nodes and topics do show up in `ros2 node list`,
+`ros2 topic list` and `rqt_graph`.
 
 Call `shutdown` from the thread that spins. Publishing from other threads is fine.
 
@@ -155,5 +156,5 @@ The tests marked `ros` talk to a real ROS 2 in Docker. They run in CI, and local
 
 ## License
 
-MIT. The message classes in `src/rclpy_lite/*_msgs` and `*_interfaces` are generated from the interface definitions of the ROS 2
+MIT. The message classes in `src/rclpy_lite`, outside of `rclpy`, are generated from the interface definitions of the ROS 2
 project, which have their own licenses, Apache-2.0 or BSD-3-Clause; see [licenses/](https://github.com/sotanakamura/rclpy-lite/tree/main/licenses).

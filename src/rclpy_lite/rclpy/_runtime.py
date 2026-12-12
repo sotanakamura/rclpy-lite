@@ -11,12 +11,14 @@ from cyclonedds.qos import Policy, Qos
 
 if TYPE_CHECKING:
     from .node import Node
+    from .publisher import Publisher
 
 # Python cannot handle Ctrl-C while it waits inside DDS, so never wait longer.
 _MAX_WAIT = 0.1
 
 _participant: DomainParticipant | None = None
 nodes: list[Node] = []
+graph_publisher: Publisher | None = None  # tells ROS 2 about the nodes
 
 
 def init(*, args: Any = None, domain_id: int | None = None) -> None:
@@ -41,10 +43,10 @@ def ok() -> bool:
 
 def shutdown() -> None:
     """Destroy all nodes, if any. Call it from the thread that spins."""
-    global _participant
+    global _participant, graph_publisher
     for node in list(nodes):
         node.destroy_node()
-    _participant = None
+    _participant = graph_publisher = None
 
 
 def spin(node: Node) -> None:

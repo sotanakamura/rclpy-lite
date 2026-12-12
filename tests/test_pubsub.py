@@ -12,10 +12,13 @@ from cyclonedds.builtin import BuiltinDataReader, BuiltinTopicDcpsPublication
 from cyclonedds.core import InstanceState
 from cyclonedds.domain import DomainParticipant
 from cyclonedds.qos import Policy
+from cyclonedds.sub import DataReader
+from cyclonedds.topic import Topic
 
 from rclpy_lite import rclpy
-from rclpy_lite.rclpy import logging
+from rclpy_lite.rclpy import _wire, logging
 from rclpy_lite import Message
+from rclpy_lite.rmw_dds_common.msg import ParticipantEntitiesInfo
 from rclpy_lite.sensor_msgs.msg import Image, JointState
 from rclpy_lite.std_msgs.msg import Empty, Header, String
 from rclpy_lite.rclpy.qos import (
@@ -23,7 +26,9 @@ from rclpy_lite.rclpy.qos import (
     QoSProfile,
     ReliabilityPolicy,
     qos_profile_sensor_data,
+    to_dds_qos,
 )
+from rclpy_lite.rclpy.serialization import deserialize_message
 from rclpy_lite.rclpy.node import Node
 
 
@@ -109,6 +114,42 @@ def test_endpoint_is_announced_the_ros_way(node):
     assert found[0].qos[Policy.Userdata].data == (
         b"typehash=RIHS01_df668c740482bbd48fb39d76a70dfd4bd59db1288021743503259e948f6b1a18;"
     )
+
+
+def test_nodes_are_announced(node):
+    observer = DomainParticipant(87)
+    topic = Topic(observer, "ros_discovery_info", _wire.wire_type(ParticipantEntitiesInfo))
+    qos = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+    reader = DataReader(observer, topic, qos=to_dds_qos(qos, b""))
+    writers = BuiltinDataReader(observer, BuiltinTopicDcpsPublication)
+
+    def names_and_counts():
+        for sample in reader.take(1):
+            info = deserialize_message(sample.data, ParticipantEntitiesInfo)
+            return [
+                (n.node_name, len(n.reader_gid_seq), n.writer_gid_seq)
+                for n in info.node_entities_info_seq
+            ]
+
+    def wait_for(condition):
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            if (value := names_and_counts()) is not None and condition(value):
+                return value
+            time.sleep(0.02)
+        raise AssertionError("timed out")
+
+    other = Node("other")
+    other.create_subscription(String, "t", print, 10)
+    publisher = other.create_publisher(String, "t", 10)
+    value = wait_for(lambda v: len(v) == 2 and v[1][2])
+    assert [(name, readers) for name, readers, _ in value] == [("test_node", 0), ("other", 1)]
+    keys = {s.key.bytes for s in writers.take(50) if getattr(s, "topic_name", "") == "rt/t"}
+    assert keys and {g.data.tobytes() for g in value[1][2]} == keys
+    other.destroy_publisher(publisher)
+    wait_for(lambda v: len(v) == 2 and not v[1][2])
+    other.destroy_node()
+    wait_for(lambda v: len(v) == 1)
 
 
 def test_every_queued_message_is_delivered_in_order(node, spin_until):

@@ -34,6 +34,7 @@ PACKAGES = {  # by repository
     ],
     "geometry2": ["tf2_msgs"],
     "rcl_interfaces": ["builtin_interfaces", "rcl_interfaces", "rosgraph_msgs"],
+    "rmw_dds_common": ["rmw_dds_common"],  # for ros2 node list
 }
 
 

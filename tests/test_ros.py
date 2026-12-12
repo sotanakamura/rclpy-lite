@@ -68,6 +68,17 @@ def test_ros2_topic_pub(node):
     assert twists and twists[0].linear.x == 2.5
 
 
+def test_node_is_listed(node):
+    node.create_publisher(String, "from_us", 10)
+    node.create_subscription(Twist, "to_us", print, 10)
+    stdout, _ = finish(ros2("node", "list", "--no-daemon", "--spin-time", "5"), node)
+    assert "/test_node" in stdout.splitlines()
+    stdout, _ = finish(ros2("node", "info", "--no-daemon", "--spin-time", "5", "/test_node"), node)
+    subscribers, publishers = stdout.split("Service Servers:")[0].split("Publishers:")
+    assert "/to_us: geometry_msgs/msg/Twist" in subscribers
+    assert "/from_us: std_msgs/msg/String" in publishers
+
+
 def test_topic_is_listed(node):
     node.create_publisher(String, "listed", 10)
     stdout, _ = finish(ros2("topic", "list", "-t", "--no-daemon", "--spin-time", "5"), node)
