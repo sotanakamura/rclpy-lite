@@ -1,0 +1,50 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "rclpy-compat"
+version = "0.0.1"
+description = "Talk to ROS 2 nodes with an rclpy-style API, without installing ROS (pure pip, Cyclone DDS)"
+readme = "README.md"
+# The classes generated from official interface definitions keep their licenses.
+license = "MIT AND Apache-2.0 AND BSD-3-Clause"
+license-files = ["LICENSE", "licenses/*.txt"]
+# Upper bound: cyclonedds ships no wheels for Python 3.14 yet, and building it
+# from source needs a C toolchain.
+requires-python = ">=3.11,<3.14"
+keywords = ["ros2", "dds", "cyclonedds", "rclpy", "robotics"]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Intended Audience :: Developers",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering",
+]
+dependencies = [
+    "cyclonedds>=11.1,<12",
+    "numpy>=1.26",
+]
+
+[project.optional-dependencies]
+# ros2_pyterfaces is the reference that tests compare our messages with.
+dev = ["pytest>=8", "ros2_pyterfaces[cyclone]==0.3.0"]
+
+[project.urls]
+Homepage = "https://github.com/sotanakamura/rclpy-compat"
+Issues = "https://github.com/sotanakamura/rclpy-compat/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/rclpy_compat"]
+
+[tool.hatch.build.targets.sdist]
+include = ["/src", "/tests", "/examples", "/licenses", "/tools", "/README.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["ros: needs Docker and a real ROS 2 image (set RCLPY_COMPAT_ROS_DISTRO)"]

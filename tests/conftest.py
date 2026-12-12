@@ -1,0 +1,27 @@
+import os
+import time
+
+import pytest
+
+# Keep test traffic away from any ROS 2 system on the network's default domain.
+os.environ["ROS_DOMAIN_ID"] = "87"
+
+import rclpy_compat as rclpy  # noqa: E402
+
+
+@pytest.fixture
+def node():
+    rclpy.init(args=[])
+    yield rclpy.create_node("test_node")
+    rclpy.try_shutdown()
+
+
+@pytest.fixture
+def spin_until(node):
+    def spin_until(condition, timeout=10.0):
+        deadline = time.monotonic() + timeout
+        while not condition():
+            assert time.monotonic() < deadline, "timed out"
+            rclpy.spin_once(node, timeout_sec=0.05)
+
+    return spin_until

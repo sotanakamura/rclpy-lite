@@ -1,0 +1,157 @@
+"""Compare every message with ros2_pyterfaces, an independent implementation.
+
+ros2_pyterfaces is itself tested against real ROS 2 messages. Run with
+ROS_DISTRO=humble to check the definitions of that distribution.
+"""
+
+import importlib
+import os
+import pkgutil
+import random
+
+import numpy as np
+import pytest
+import ros2_pyterfaces
+from cyclonedds.idl._support import Endianness as NativeEndianness
+from cyclonedds_idl import Endianness
+from helpers import message_from_text
+from msg_parser import INTEGERS
+
+# Has to happen before any of its messages are imported.
+ros2_pyterfaces.DISTRO = ros2_pyterfaces.Distro(os.environ.get("ROS_DISTRO") or "lyrical")
+
+import ros2_pyterfaces.cyclone  # noqa: E402
+
+from rclpy_compat import _wire  # noqa: E402
+from rclpy_compat._rosidl.message import ros_fields  # noqa: E402
+from rclpy_compat.serialization import deserialize_message, serialize_message  # noqa: E402
+
+
+def _reference_classes():
+    classes = {}
+    package = ros2_pyterfaces.cyclone
+    for info in pkgutil.walk_packages(package.__path__, package.__name__ + "."):
+        if not info.name.endswith((".msg", ".srv")):
+            continue
+        for attribute, value in vars(importlib.import_module(info.name)).items():
+            name = getattr(value, "__idl_typename__", "")
+            # Attributes with "_" are the variants for individual distributions.
+            if attribute.startswith("_") or name.endswith("_Event") or name.count("/") != 2:
+                continue
+            if hasattr(value, "serialize") and not name.startswith("test_msgs/"):
+                classes[name] = value
+    return classes
+
+
+REFERENCE = _reference_classes()
+
+
+def our_class(type_name):
+    package, kind, name = type_name.split("/")
+    return getattr(importlib.import_module(f"rclpy_compat.msgs.{package}.{kind}"), name)
+
+
+def random_scalar(rng, t):
+    if t.is_nested:
+        return random_message(rng, t.message)
+    if t.base in INTEGERS:
+        return rng.choice([*INTEGERS[t.base], rng.randint(*INTEGERS[t.base])])
+    if t.base == "float32":
+        return float(np.float32(rng.uniform(-1e6, 1e6)))
+    if t.base == "float64":
+        return rng.uniform(-1e6, 1e6)
+    if t.base == "bool":
+        return rng.random() < 0.5
+    if t.base == "byte":
+        return bytes([rng.randrange(256)])
+    length = rng.randrange(min(t.string_bound or 8, 8) + 1)
+    return "".join(rng.choice("abcXYZ 019") for _ in range(length))
+
+
+def random_message(rng, cls):
+    message = cls()
+    for name, t in ros_fields(cls).items():
+        if t.is_array:
+            count = t.array_size or rng.randrange(min(t.sequence_bound or 4, 4) + 1)
+            value = [random_scalar(rng, t) for _ in range(count)]
+        else:
+            value = random_scalar(rng, t)
+        setattr(message, name, value)
+    return message
+
+
+def to_reference(message):
+    def convert(value):
+        if hasattr(value, "__ros_type__"):
+            return to_reference(value)
+        if isinstance(value, bytes):
+            return value[0]
+        if isinstance(value, (str, int, float)):
+            return value
+        return [convert(item) for item in (value.tolist() if hasattr(value, "tolist") else value)]
+
+    fields = {name: convert(getattr(message, name)) for name in ros_fields(type(message))}
+    return REFERENCE[message.__ros_type__](**fields)
+
+
+SCALARS = [*INTEGERS, "float32", "float64", "bool", "byte", "char", "string", "string<=5"]
+SHAPES = ["", "[]", "[3]", "[<=3]"]
+
+
+def test_every_kind_of_field_matches_cyclonedds():
+    """Same comparison, for field types that no bundled message uses."""
+    inner = "\n".join(f"{t} f{i}" for i, t in enumerate(SCALARS))
+    inner = message_from_text("kinds_msgs/msg/Inner", inner)
+    nothing = message_from_text("kinds_msgs/msg/Nothing", "")
+    types = [t + shape for shape in SHAPES for t in (*SCALARS, "Inner", "Nothing")]
+    rng = random.Random(0)
+
+    def to_native(value):
+        if hasattr(value, "__ros_type__"):
+            native = object.__new__(_wire._idl_struct(type(value)))
+            native.structure_needs_at_least_one_member = 0
+            for name in ros_fields(type(value)):
+                setattr(native, name, to_native(getattr(value, name)))
+            return native
+        if isinstance(value, bytes):
+            return value[0]
+        if isinstance(value, (str, int, float)):
+            return value
+        return [to_native(item) for item in (value.tolist() if hasattr(value, "tolist") else value)]
+
+    for round_number in range(20):
+        rng.shuffle(types)  # so that each type follows many different alignments
+        definition = "\n".join(f"{t} f{i}" for i, t in enumerate(types))
+        cls = message_from_text(f"kinds_msgs/msg/All{round_number}", definition, inner, nothing)
+        message = random_message(rng, cls)
+        native = to_native(message)
+        little, big = (
+            bytes(native.serialize(endianness=e, use_version_2=False))
+            for e in (NativeEndianness.Little, NativeEndianness.Big)
+        )
+        assert serialize_message(message) == little
+        assert deserialize_message(little, cls) == message
+        assert deserialize_message(big, cls) == message
+
+
+def test_reference_is_complete():
+    assert len(REFERENCE) > 200
+
+
+@pytest.mark.parametrize("type_name", sorted(REFERENCE))
+def test_matches_reference(type_name):
+    cls = our_class(type_name)
+    reference = REFERENCE[type_name]
+    assert _wire.type_hash_user_data(cls).decode() == f"typehash={reference.hash_rihs01()};"
+    rng = random.Random(type_name)
+    for _ in range(10):
+        message = random_message(rng, cls)
+        data = serialize_message(message)
+        expected = to_reference(message)
+        assert data == expected.serialize(use_version_2=False)
+        assert deserialize_message(data, cls) == message
+        big_endian = expected.serialize(endianness=Endianness.Big, use_version_2=False)
+        assert deserialize_message(bytes(big_endian), cls) == message
+    for length in range(len(data)):
+        with pytest.raises(ValueError):
+            deserialize_message(data[:length], cls)
