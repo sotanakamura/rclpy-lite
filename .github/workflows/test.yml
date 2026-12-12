@@ -23,6 +23,15 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: pip install .[dev]
+      # Processes do not find each other by multicast on these runners.
+      - if: runner.os == 'macOS'
+        run: echo "CYCLONEDDS_URI=$CONFIG" >> "$GITHUB_ENV"
+        env:
+          CONFIG: >-
+            <General><Interfaces><NetworkInterface address="127.0.0.1"/></Interfaces>
+            <AllowMulticast>false</AllowMulticast></General>
+            <Discovery><ParticipantIndex>auto</ParticipantIndex>
+            <Peers><Peer address="127.0.0.1"/></Peers></Discovery>
       - run: pytest -m "not ros"
       - run: pytest tests/test_against_reference.py
         env:
