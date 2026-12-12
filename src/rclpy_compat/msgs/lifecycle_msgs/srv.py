@@ -19,14 +19,10 @@ __all__ = [
 
 
 class ChangeState_Request(Message):
-    __ros_type__ = "lifecycle_msgs/srv/ChangeState_Request"
-
     transition: Transition
 
 
 class ChangeState_Response(Message):
-    __ros_type__ = "lifecycle_msgs/srv/ChangeState_Response"
-
     success: bool
 
 
@@ -36,12 +32,10 @@ class ChangeState:
 
 
 class GetAvailableStates_Request(Message):
-    __ros_type__ = "lifecycle_msgs/srv/GetAvailableStates_Request"
+    pass
 
 
 class GetAvailableStates_Response(Message):
-    __ros_type__ = "lifecycle_msgs/srv/GetAvailableStates_Response"
-
     available_states: list[State]
 
 
@@ -51,12 +45,10 @@ class GetAvailableStates:
 
 
 class GetAvailableTransitions_Request(Message):
-    __ros_type__ = "lifecycle_msgs/srv/GetAvailableTransitions_Request"
+    pass
 
 
 class GetAvailableTransitions_Response(Message):
-    __ros_type__ = "lifecycle_msgs/srv/GetAvailableTransitions_Response"
-
     available_transitions: list[TransitionDescription]
 
 
@@ -66,12 +58,10 @@ class GetAvailableTransitions:
 
 
 class GetState_Request(Message):
-    __ros_type__ = "lifecycle_msgs/srv/GetState_Request"
+    pass
 
 
 class GetState_Response(Message):
-    __ros_type__ = "lifecycle_msgs/srv/GetState_Response"
-
     current_state: State
 
 

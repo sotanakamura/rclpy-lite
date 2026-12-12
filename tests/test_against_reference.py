@@ -23,7 +23,7 @@ ros2_pyterfaces.DISTRO = ros2_pyterfaces.Distro(os.environ.get("ROS_DISTRO") or 
 import ros2_pyterfaces.cyclone  # noqa: E402
 
 from rclpy_compat import _wire  # noqa: E402
-from rclpy_compat._rosidl.message import ros_fields  # noqa: E402
+from rclpy_compat.message import fields, is_message  # noqa: E402
 from rclpy_compat.serialization import deserialize_message, serialize_message  # noqa: E402
 
 
@@ -51,31 +51,36 @@ def our_class(type_name):
     return getattr(importlib.import_module(f"rclpy_compat.msgs.{package}.{kind}"), name)
 
 
-def random_scalar(rng, t):
-    if t.is_nested:
-        return random_message(rng, t.message)
-    if t.base in INTEGERS:
-        return rng.choice([*INTEGERS[t.base], rng.randint(*INTEGERS[t.base])])
-    if t.base == "float32":
-        return float(np.float32(rng.uniform(-1e6, 1e6)))
-    if t.base == "float64":
-        return rng.uniform(-1e6, 1e6)
-    if t.base == "bool":
+EMPTY = "structure_needs_at_least_one_member"  # always 0
+
+
+def random_scalar(rng, field):
+    t = field.type
+    if is_message(t):
+        return random_message(rng, t)
+    if t is bool:
         return rng.random() < 0.5
-    if t.base == "byte":
+    if t is bytes:
         return bytes([rng.randrange(256)])
-    length = rng.randrange(min(t.string_bound or 8, 8) + 1)
-    return "".join(rng.choice("abcXYZ 019") for _ in range(length))
+    if t is str:
+        length = rng.randrange(min(field.string_bound or 8, 8) + 1)
+        return "".join(rng.choice("abcXYZ 019") for _ in range(length))
+    if issubclass(t, np.floating):
+        return float(t(rng.uniform(-1e6, 1e6)))
+    low, high = INTEGERS[t.__name__]
+    return rng.choice([low, high, rng.randint(low, high)])
 
 
 def random_message(rng, cls):
     message = cls()
-    for name, t in ros_fields(cls).items():
-        if t.is_array:
-            count = t.array_size or rng.randrange(min(t.sequence_bound or 4, 4) + 1)
-            value = [random_scalar(rng, t) for _ in range(count)]
+    for name, field in fields(cls).items():
+        if name == EMPTY:
+            continue
+        if field.is_array:
+            count = field.size or rng.randrange(min(field.bound or 4, 4) + 1)
+            value = [random_scalar(rng, field) for _ in range(count)]
         else:
-            value = random_scalar(rng, t)
+            value = random_scalar(rng, field)
         setattr(message, name, value)
     return message
 
@@ -90,8 +95,8 @@ def to_reference(message):
             return value
         return [convert(item) for item in (value.tolist() if hasattr(value, "tolist") else value)]
 
-    fields = {name: convert(getattr(message, name)) for name in ros_fields(type(message))}
-    return REFERENCE[message.__ros_type__](**fields)
+    values = {name: convert(value) for name, value in vars(message).items() if name != EMPTY}
+    return REFERENCE[message.__ros_type__](**values)
 
 
 SCALARS = [*INTEGERS, "float32", "float64", "bool", "byte", "char", "string", "string<=5"]
@@ -109,8 +114,7 @@ def test_every_kind_of_field_matches_cyclonedds():
     def to_native(value):
         if hasattr(value, "__ros_type__"):
             native = object.__new__(_wire._idl_struct(type(value)))
-            native.structure_needs_at_least_one_member = 0
-            for name in ros_fields(type(value)):
+            for name in fields(type(value)):
                 setattr(native, name, to_native(getattr(value, name)))
             return native
         if isinstance(value, bytes):

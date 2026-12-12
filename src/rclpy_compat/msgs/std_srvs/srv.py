@@ -15,11 +15,11 @@ __all__ = [
 
 
 class Empty_Request(Message):
-    __ros_type__ = "std_srvs/srv/Empty_Request"
+    pass
 
 
 class Empty_Response(Message):
-    __ros_type__ = "std_srvs/srv/Empty_Response"
+    pass
 
 
 class Empty:
@@ -28,14 +28,10 @@ class Empty:
 
 
 class SetBool_Request(Message):
-    __ros_type__ = "std_srvs/srv/SetBool_Request"
-
     data: bool
 
 
 class SetBool_Response(Message):
-    __ros_type__ = "std_srvs/srv/SetBool_Response"
-
     success: bool
     message: str
 
@@ -46,12 +42,10 @@ class SetBool:
 
 
 class Trigger_Request(Message):
-    __ros_type__ = "std_srvs/srv/Trigger_Request"
+    pass
 
 
 class Trigger_Response(Message):
-    __ros_type__ = "std_srvs/srv/Trigger_Response"
-
     success: bool
     message: str
 

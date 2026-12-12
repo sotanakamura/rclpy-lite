@@ -10,14 +10,10 @@ __all__ = [
 
 
 class SetCameraInfo_Request(Message):
-    __ros_type__ = "sensor_msgs/srv/SetCameraInfo_Request"
-
     camera_info: CameraInfo
 
 
 class SetCameraInfo_Response(Message):
-    __ros_type__ = "sensor_msgs/srv/SetCameraInfo_Response"
-
     success: bool
     status_message: str
 

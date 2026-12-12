@@ -68,47 +68,52 @@ ros2 topic pub /chatter std_msgs/msg/String "{data: hello}"
 ### Messages
 
 The official interface packages (`std_msgs`, `geometry_msgs`, `sensor_msgs`, `nav_msgs`, `tf2_msgs`, ...) are bundled.
-Fields have the same Python types as in rclpy: `array.array` for `T[]` of numbers, `numpy.ndarray` for `T[N]` of
-numbers. Images and point clouds can be assigned from NumPy arrays or `bytes`, and are copied as one block.
+Arrays of numbers are NumPy arrays, of one dimension, when you receive them. You can assign NumPy arrays of any shape,
+lists or `bytes`: `Image(data=frame)` works with an OpenCV frame.
 
-Values are checked when you publish, not when you assign them as in rclpy: the error then names the field, e.g.
-`Image.height: ...`. Misspelled field names fail right away.
+Misspelled field names fail right away. Values are checked only roughly, when you publish: a number that is out of range
+is an error, but an integer NumPy array is converted as NumPy does it, so 256 becomes 0 in a `uint8[]`. The maximum
+lengths in types such as `string<=3` are not checked.
 
 #### Your own messages
 
-Write them as classes, with the same fields in the same order as on the ROS 2 side. `__ros_type__` is the name that
-`ros2 topic list -t` shows.
+Write them as classes, with the same fields in the same order as on the ROS 2 side. Put them in `my_robot_msgs/msg.py`:
+the folder is the name of the ROS package, so that the class `Motor` becomes `my_robot_msgs/msg/Motor`.
 
 ```python
 from typing import Annotated
 
-from rclpy_compat.msgs import Array, FixedArray, Message, uint8
+from numpy import float32, uint8
+from numpy.typing import NDArray
+from rclpy_compat.msgs import Message
 from rclpy_compat.msgs.std_msgs.msg import Header
 
 
 class Motor(Message):
-    __ros_type__ = "my_robot_msgs/msg/Motor"
-
     STOPPED = 0  # without an annotation: a constant
 
     header: Header
     id: uint8 = 1  # the default; without one, fields start as zero or empty
-    currents: Annotated[FixedArray, "float32[3]"]
-    history: Annotated[Array, "float32[]"]
+    currents: Annotated[NDArray[float32], 3]
+    history: NDArray[float32]
     notes: list[str]
+```
 
+```python
+from my_robot_msgs.msg import Motor
 
 msg = Motor(history=[1.0, 2.0])
 ```
 
+To define a message elsewhere, such as in a script, add `__ros_type__ = "my_robot_msgs/msg/Motor"` to the class.
+
 | `.msg` | Python |
 |---|---|
-| `int8` ... `uint64`, `float32`, `float64`, `byte` | the same name, from `rclpy_compat.msgs` |
-| `bool`, `string` | `bool`, `str` |
-| `float32[]`, `float32[<=3]` | `Annotated[Array, "float32[]"]`, `Annotated[Array, "float32[<=3]"]` |
-| `float32[3]` | `Annotated[FixedArray, "float32[3]"]` |
-| `string[]`, `Motor[]` | `list[str]`, `list[Motor]` |
-| `string<=3`, `string[3]` | `Annotated[str, "string<=3"]`, `Annotated[list[str], "string[3]"]` |
+| `int8` ... `uint64`, `float32`, `float64` | the same name, from `numpy` |
+| `bool`, `string`, `byte` | `bool`, `str`, `bytes` |
+| `float32[]`, `string[]`, `Motor[]` | `NDArray[float32]`, `list[str]`, `list[Motor]` |
+| `float32[3]`, `string[3]` | `Annotated[NDArray[float32], 3]`, `Annotated[list[str], 3]` |
+| `float32[<=3]`, `string<=3` | `Annotated[NDArray[float32], "<=3"]`, `Annotated[str, "<=3"]` |
 
 `wstring` fields are not supported.
 

@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-from typing import Any, Callable
+from typing import Any, Callable, TypeVar
 
 from cyclonedds.topic import Topic
 
-from . import _names, _wire
+from . import _names
 from .clock import Clock
 from .context import Context, get_default_context
 from .exceptions import InvalidHandle
@@ -13,6 +13,8 @@ from .publisher import Publisher
 from .qos import QoSProfile, as_qos_profile
 from .subscription import Subscription
 from .timer import Timer
+
+_M = TypeVar("_M")
 
 
 class Node:
@@ -76,9 +78,9 @@ class Node:
 
     def create_subscription(
         self,
-        msg_type: type,
+        msg_type: type[_M],
         topic: str,
-        callback: Callable[[Any], None],
+        callback: Callable[[_M], Any],
         qos_profile: QoSProfile | int,
         *,
         raw: bool = False,
@@ -131,7 +133,6 @@ class Node:
         self, msg_type: type, topic: str, qos_profile: QoSProfile | int
     ) -> tuple[QoSProfile, str, Topic]:
         self._check_alive()
-        _wire.check_msg_type(msg_type)
         qos = as_qos_profile(qos_profile)
         name = self.resolve_topic_name(topic)
         return qos, name, self._context._topic(_names.dds_topic_name(name), msg_type)

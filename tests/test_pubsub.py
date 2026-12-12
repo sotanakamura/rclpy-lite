@@ -6,6 +6,8 @@ from pathlib import Path
 from typing import Annotated
 
 import pytest
+from numpy import float64, int16, int64, uint8
+from numpy.typing import NDArray
 from cyclonedds.builtin import BuiltinDataReader, BuiltinTopicDcpsPublication
 from cyclonedds.domain import DomainParticipant
 from cyclonedds.qos import Policy
@@ -13,10 +15,9 @@ from cyclonedds.qos import Policy
 import rclpy_compat as rclpy
 from rclpy_compat.exceptions import InvalidHandle, NotInitializedException
 from rclpy_compat.executors import ExternalShutdownException
-from rclpy_compat.msgs import Array, FixedArray, Message, int64, uint8
+from rclpy_compat.msgs import Message
 from rclpy_compat.msgs.sensor_msgs.msg import Image, JointState
 from rclpy_compat.msgs.std_msgs.msg import Empty, Header, String
-from rclpy_compat.msgs.std_srvs.srv import SetBool
 from rclpy_compat.qos import (
     DurabilityPolicy,
     QoSProfile,
@@ -30,7 +31,7 @@ class Part(Message):
     __ros_type__ = "my_msgs/msg/Part"
 
     id: uint8
-    label: Annotated[str, "string<=8"]
+    label: Annotated[str, "<=8"]
 
 
 class Custom(Message):
@@ -38,8 +39,8 @@ class Custom(Message):
 
     flag: bool
     big: int64
-    fixed: Annotated[FixedArray, "float64[3]"]
-    bounded: Annotated[Array, "int16[<=4]"]
+    fixed: Annotated[NDArray[float64], 3]
+    bounded: Annotated[NDArray[int16], "<=4"]
     parts: list[Part]
 
 
@@ -257,10 +258,6 @@ def test_init_shutdown_rules():
 
 
 def test_rejects_wrong_types(node):
-    with pytest.raises(TypeError, match="rclpy_compat.msgs"):
-        node.create_publisher(str, "t", 10)
-    with pytest.raises(TypeError, match="part of a service"):
-        node.create_publisher(SetBool.Request, "t", 10)
     with pytest.raises(TypeError):
         node.create_publisher(String, "t", "10")
     with pytest.raises(TypeError, match="Expected String"):

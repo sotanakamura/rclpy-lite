@@ -9,12 +9,10 @@ __all__ = [
 
 
 class FrameGraph_Request(Message):
-    __ros_type__ = "tf2_msgs/srv/FrameGraph_Request"
+    pass
 
 
 class FrameGraph_Response(Message):
-    __ros_type__ = "tf2_msgs/srv/FrameGraph_Response"
-
     frame_yaml: str
 
 

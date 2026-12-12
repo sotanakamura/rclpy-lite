@@ -10,16 +10,12 @@ __all__ = [
 
 
 class GetTypeDescription_Request(Message):
-    __ros_type__ = "type_description_interfaces/srv/GetTypeDescription_Request"
-
     type_name: str
     type_hash: str
     include_type_sources: bool = True
 
 
 class GetTypeDescription_Response(Message):
-    __ros_type__ = "type_description_interfaces/srv/GetTypeDescription_Response"
-
     successful: bool
     failure_reason: str
     type_description: TypeDescription
