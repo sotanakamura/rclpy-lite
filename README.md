@@ -3,16 +3,21 @@
 Write `rclpy` code on a computer without ROS, and talk to real ROS 2 nodes.
 
 ```python
-from rclpy_lite import rclpy
-from rclpy_lite.rclpy.node import Node
-from rclpy_lite.sensor_msgs.msg import Image
+from rclpy_lite import rclpy                # instead of: import rclpy
+from rclpy_lite.rclpy.node import Node      # instead of: from rclpy.node import Node
+from rclpy_lite.std_msgs.msg import String  # instead of: from std_msgs.msg import String
+
+rclpy.init()
+node = Node("listener")
+node.create_subscription(String, "chatter", lambda msg: print(msg.data), 10)
+rclpy.spin(node)
 ```
 
 - **The rclpy you know.** Nodes, callbacks and `spin` look the same; only the imports get a prefix.
 - **Completion in your editor.** Messages are ordinary Python classes, so it suggests their fields and jumps to their
   definitions. Those of MoveIt, Nav2 and ros2_control are [included](#messages).
 - **Only `pip install`.** On Windows, macOS and Linux, with no ROS, no build step and no bridge. It speaks DDS directly,
-  through [Cyclone DDS](https://cyclonedds.io).
+  through [Cyclone DDS](https://cyclonedds.io), and depends only on `cyclonedds` and `numpy`.
 - **Topics, services, parameters and actions.** Topics work with the default settings of ROS 2, the others need
   [one setting on the ROS side](#services-parameters-and-actions).
 - **Humble, Jazzy and Lyrical.** CI tests against all three. [One line](#jazzy-and-humble) selects the message
