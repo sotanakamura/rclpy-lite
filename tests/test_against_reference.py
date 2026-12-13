@@ -16,8 +16,10 @@ from helpers import message_from_text
 from msg_parser import INTEGERS
 from update_interfaces import PACKAGES as PACKAGES_BY_REPOSITORY
 
+import rclpy_lite
+
 # Has to happen before any of its messages are imported.
-ros2_pyterfaces.DISTRO = ros2_pyterfaces.Distro("lyrical")
+ros2_pyterfaces.DISTRO = ros2_pyterfaces.Distro(rclpy_lite.ROS_DISTRO)
 
 import ros2_pyterfaces.cyclone  # noqa: E402
 

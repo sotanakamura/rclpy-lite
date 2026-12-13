@@ -179,3 +179,11 @@ class Wrench(Message):
 class WrenchStamped(Message):
     header: Header
     wrench: Wrench
+
+
+class Pose2D(Message):
+    """Only in Humble and Jazzy."""
+
+    x: float64
+    y: float64
+    theta: float64

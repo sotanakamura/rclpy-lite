@@ -2,7 +2,7 @@
 from typing import Annotated
 from numpy import float32, float64, int8, uint8, uint16, int32, uint32
 from numpy.typing import NDArray
-from .. import Message
+from .. import ROS_DISTRO, Message
 from ..builtin_interfaces.msg import Time
 from ..geometry_msgs.msg import Point32, Quaternion, Transform, Twist, Vector3, Wrench
 from ..std_msgs.msg import Header
@@ -30,8 +30,9 @@ class BatteryState(Message):
     POWER_SUPPLY_TECHNOLOGY_LIFE = 4
     POWER_SUPPLY_TECHNOLOGY_NICD = 5
     POWER_SUPPLY_TECHNOLOGY_LIMN = 6
-    POWER_SUPPLY_TECHNOLOGY_TERNARY = 7
-    POWER_SUPPLY_TECHNOLOGY_VRLA = 8
+    if ROS_DISTRO != "humble":
+        POWER_SUPPLY_TECHNOLOGY_TERNARY = 7
+        POWER_SUPPLY_TECHNOLOGY_VRLA = 8
 
     header: Header
     voltage: float32
@@ -189,18 +190,23 @@ class MultiEchoLaserScan(Message):
 
 
 class NavSatStatus(Message):
-    STATUS_UNKNOWN = -2
+    if ROS_DISTRO != "humble":
+        STATUS_UNKNOWN = -2
     STATUS_NO_FIX = -1
     STATUS_FIX = 0
     STATUS_SBAS_FIX = 1
     STATUS_GBAS_FIX = 2
-    SERVICE_UNKNOWN = 0
+    if ROS_DISTRO != "humble":
+        SERVICE_UNKNOWN = 0
     SERVICE_GPS = 1
     SERVICE_GLONASS = 2
     SERVICE_COMPASS = 4
     SERVICE_GALILEO = 8
 
-    status: int8 = -2
+    if ROS_DISTRO == "humble":
+        status: int8
+    if ROS_DISTRO != "humble":
+        status: int8 = -2
     service: uint16
 
 
@@ -234,9 +240,10 @@ class PointField(Message):
     UINT32 = 6
     FLOAT32 = 7
     FLOAT64 = 8
-    INT64 = 9
-    UINT64 = 10
-    BOOL = 11
+    if ROS_DISTRO == "lyrical":
+        INT64 = 9
+        UINT64 = 10
+        BOOL = 11
 
     name: str
     offset: uint32
@@ -266,7 +273,8 @@ class Range(Message):
     min_range: float32
     max_range: float32
     range: float32
-    variance: float32
+    if ROS_DISTRO != "humble":
+        variance: float32
 
 
 class RelativeHumidity(Message):

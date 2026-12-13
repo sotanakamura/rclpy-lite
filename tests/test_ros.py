@@ -7,15 +7,18 @@ import sys
 import time
 
 import pytest
-from numpy import float32, uint8
 
-from rclpy_lite import Message, rclpy
+from rclpy_lite import rclpy
+from rclpy_lite.control_msgs.msg import DynamicJointState, PidState
 from rclpy_lite.diagnostic_msgs.msg import DiagnosticStatus
 from rclpy_lite.example_interfaces.action import Fibonacci
 from rclpy_lite.example_interfaces.srv import AddTwoInts
 from rclpy_lite.geometry_msgs.msg import Twist
+from rclpy_lite.moveit_msgs.msg import MotionPlanRequest, PlanningScene
+from rclpy_lite.nav2_msgs.msg import Costmap
 from rclpy_lite.sensor_msgs.msg import JointState, Range
-from rclpy_lite.std_msgs.msg import Header, String
+from rclpy_lite.std_msgs.msg import String
+from rclpy_lite.vision_msgs.msg import Detection3D, Detection3DArray
 from rclpy_lite.rclpy.action import ActionClient, ActionServer
 from rclpy_lite.rclpy.qos import qos_profile_sensor_data
 
@@ -27,17 +30,6 @@ pytestmark = [
         sys.platform != "linux" or not shutil.which("docker"), reason="needs Docker on Linux"
     ),
 ]
-
-
-class HumbleRange(Message):  # as in the README
-    __ros_type__ = "sensor_msgs/msg/Range"
-
-    header: Header
-    radiation_type: uint8
-    field_of_view: float32
-    min_range: float32
-    max_range: float32
-    range: float32
 
 
 def ros2(*args, cyclone=False):
@@ -77,12 +69,34 @@ def test_ros2_topic_echo(node, msg, type_name, expected):
     assert "hash" not in stderr.lower()
 
 
+@pytest.mark.parametrize(
+    "msg, expected",
+    [
+        (DynamicJointState(joint_names=["elbow"]), "- elbow"),
+        (Costmap(data=[7, 9]), "- 9"),
+        (PlanningScene(name="kitchen", is_diff=True), "is_diff: true"),
+        # These two differ between the distros.
+        (MotionPlanRequest(max_cartesian_speed=2.5), "max_cartesian_speed: 2.5"),
+        (PidState(output=2.5), "output: 2.5"),
+        (Detection3DArray(detections=[Detection3D(id="cup")]), "id: cup"),
+    ],
+    ids=lambda value: type(value).__name__,
+)
+def test_messages_of_other_packages(node, msg, expected):
+    """The last field shows that both sides agree on all the ones before."""
+    publisher = node.create_publisher(type(msg), "other", 10)
+    node.create_timer(0.1, lambda: publisher.publish(msg))
+    args = ("topic", "echo", "--once", "/other", msg.__ros_type__)
+    stdout, stderr = finish(ros2(*args), node)
+    assert expected in stdout
+    assert "hash" not in stderr.lower()
+
+
 def test_ros2_topic_pub(node):
     strings, twists, ranges = [], [], []
     node.create_subscription(String, "s", strings.append, 10)
     node.create_subscription(Twist, "t", twists.append, qos_profile_sensor_data)
-    range_type = HumbleRange if DISTRO == "humble" else Range
-    node.create_subscription(range_type, "r", ranges.append, 10)
+    node.create_subscription(Range, "r", ranges.append, 10)
     first = ros2("topic", "pub", "-r", "10", "-t", "20", "/s", "std_msgs/msg/String", "{data: hi}")
     finish(first, node)
     second = ros2(

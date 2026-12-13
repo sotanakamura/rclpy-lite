@@ -4,7 +4,8 @@ Talk to ROS 2 nodes from plain Python, with an API modelled on `rclpy`.
 
 - **No ROS installation needed.** `pip install` is all it takes, on Windows, macOS and Linux.
 - **Direct DDS communication** through [Cyclone DDS](https://cyclonedds.io). No bridge or extra process on the ROS side.
-- **Works with Humble, Jazzy and Lyrical.** CI tests all three.
+- **Works with Humble, Jazzy and Lyrical.** CI tests all three. [One constant](#jazzy-and-humble) selects
+  the message definitions.
 - **Topics, services, parameters and actions.** All but topics need
   [one setting on the ROS side](#services-parameters-and-actions).
 - **A subset of rclpy, not a full replacement.** This is an unofficial project, not affiliated with or endorsed by the ROS project.
@@ -53,23 +54,6 @@ Some things differ from rclpy:
   code. Changes are not announced on `/parameter_events`, and the `step` of a range is not checked.
 - `get_parameter` raises a `KeyError` if the parameter is not declared.
 
-The bundled messages are those of Lyrical. All of them also work with Jazzy and Humble, except for a few that do not exist
-there yet, such as `nav_msgs/Trajectory` in Humble. `geometry_msgs/Pose2D`, which Lyrical has dropped, is not bundled.
-
-`sensor_msgs/Range` has no `variance` in Humble. Sending it works, but to receive it from Humble, use this class instead:
-
-```python
-class Range(Message):
-    __ros_type__ = "sensor_msgs/msg/Range"
-
-    header: Header
-    radiation_type: uint8
-    field_of_view: float32
-    min_range: float32
-    max_range: float32
-    range: float32
-```
-
 ## Install
 
 ```
@@ -116,9 +100,14 @@ ros2 topic pub /chatter std_msgs/msg/String "{data: hello}"
 
 ### Messages
 
-These packages are bundled, with their services and actions: `action_msgs`, `builtin_interfaces`, `diagnostic_msgs`,
-`example_interfaces`, `geometry_msgs`, `nav_msgs`, `rcl_interfaces`, `rosgraph_msgs`, `sensor_msgs`, `shape_msgs`,
+These packages are bundled, with their services and actions.
+
+Of ROS 2 itself: `action_msgs`, `builtin_interfaces`, `diagnostic_msgs`,
+`example_interfaces`, `geometry_msgs`, `lifecycle_msgs`, `nav_msgs`, `rcl_interfaces`, `rosgraph_msgs`, `sensor_msgs`, `shape_msgs`,
 `std_msgs`, `std_srvs`, `stereo_msgs`, `tf2_msgs`, `trajectory_msgs`, `unique_identifier_msgs` and `visualization_msgs`.
+
+Of other projects: `moveit_msgs`, `object_recognition_msgs` and `octomap_msgs` (MoveIt), `control_msgs` and
+`controller_manager_msgs` (ros2_control), `nav2_msgs` and `geographic_msgs` (Nav2), `ackermann_msgs` and `vision_msgs`.
 
 Arrays of numbers are NumPy arrays, of one dimension, when you receive them. You can assign NumPy arrays of any shape,
 lists or `bytes`: `Image(data=frame)` works with an OpenCV frame.
@@ -126,6 +115,34 @@ lists or `bytes`: `Image(data=frame)` works with an OpenCV frame.
 Misspelled field names fail right away. Values are checked only roughly, when you publish: a number that is out of range
 is an error, but an integer NumPy array is converted as NumPy does it, so 256 becomes 0 in a `uint8[]`. The maximum
 lengths in types such as `string<=3` are not checked.
+
+#### Jazzy and Humble
+
+Some messages differ between the ROS 2 releases, especially those of MoveIt, Nav2 and ros2_control. The default is
+Lyrical. If the other side runs Jazzy or Humble, say so before the other imports:
+
+```python
+import rclpy_lite
+
+rclpy_lite.ROS_DISTRO = "jazzy"
+
+from rclpy_lite import rclpy
+from rclpy_lite.moveit_msgs.action import MoveGroup
+```
+
+The environment variable `ROS_DISTRO` is not used, since it names the release on your own machine.
+
+With the wrong setting there may be no error, but fields that have the values of others. The classes show what differs:
+
+```python
+class Range(Message):
+    ...
+    range: float32
+    if ROS_DISTRO != "humble":
+        variance: float32
+```
+
+Editors suggest the fields of all releases; those that yours does not have are an error when you use them.
 
 #### Your own messages
 
@@ -214,9 +231,9 @@ pytest
 The tests marked `ros` talk to a real ROS 2 in Docker. They run in CI, and locally on Linux with the image that
 [test.yml](https://github.com/sotanakamura/rclpy-lite/blob/main/.github/workflows/test.yml) builds.
 
-`python tools/update_interfaces.py` regenerates the bundled message classes from the ROS 2 repositories.
+`python tools/update_interfaces.py` regenerates the bundled message classes from the repositories that it lists.
 
 ## License
 
-MIT. The message classes in `src/rclpy_lite`, outside of `rclpy`, are generated from the interface definitions of the ROS 2
-project, which have their own licenses, Apache-2.0 or BSD-3-Clause; see [licenses/](https://github.com/sotanakamura/rclpy-lite/tree/main/licenses).
+MIT. The message classes in `src/rclpy_lite`, outside of `rclpy`, are generated from the interface definitions of ROS 2 and
+the other projects named above, which have their own licenses, Apache-2.0 or BSD-3-Clause; see [licenses/](https://github.com/sotanakamura/rclpy-lite/tree/main/licenses).

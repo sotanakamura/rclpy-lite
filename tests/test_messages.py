@@ -3,6 +3,8 @@ import importlib
 import pickle
 import pkgutil
 import struct
+import subprocess
+import sys
 from array import array
 
 import numpy as np
@@ -11,6 +13,7 @@ from helpers import message_from_text
 from msg_parser import InvalidDefinition, parse_message, parse_parts
 
 import rclpy_lite
+from rclpy_lite.control_msgs import action as control_action, msg as control_msg
 from rclpy_lite.geometry_msgs.msg import Point, Pose, Twist
 from rclpy_lite.sensor_msgs.msg import Image, Imu, LaserScan, PointField
 from rclpy_lite.std_msgs.msg import ByteMultiArray, Float32, Header, String
@@ -42,10 +45,32 @@ def test_every_bundled_message_works():
             if not info.name.endswith(".msg"):
                 found = [part for c in found for part in vars(c).values() if isinstance(part, type)]
             classes += found
-    assert len(classes) > 150
+    assert len(classes) > 600
     for cls in classes:
         assert received(cls()) == cls()
         _wire.wire_type(cls).__idl__.fill_type_data()
+
+
+@pytest.mark.parametrize(
+    "lines, expected",
+    [
+        (["IMPORT"], "variance=0.0"),
+        (["rclpy_lite.ROS_DISTRO = 'humble'", "IMPORT"], "range=0.0)"),
+        (["IMPORT", "rclpy_lite.ROS_DISTRO = 'humble'"], "Set rclpy_lite.ROS_DISTRO before"),
+        (["rclpy_lite.ROS_DISTRO = 'humbel'", "IMPORT"], "must be humble, jazzy or lyrical"),
+    ],
+)
+def test_distro(lines, expected):
+    code = "\n".join(["import rclpy_lite", *lines, "rclpy.init()", "print(Range())"])
+    imports = "from rclpy_lite import rclpy\nfrom rclpy_lite.sensor_msgs.msg import Range"
+    command = [sys.executable, "-c", code.replace("IMPORT", imports)]
+    result = subprocess.run(command, capture_output=True, text=True)
+    assert expected in result.stdout + result.stderr
+
+
+def test_message_and_action_with_the_same_name():
+    goal = control_action.GripperCommand.Goal()
+    assert type(goal.command) is control_msg.GripperCommand
 
 
 def test_defaults_and_constants():

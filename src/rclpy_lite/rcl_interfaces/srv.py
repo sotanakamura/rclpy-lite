@@ -14,6 +14,8 @@ class DescribeParameters:
 
 
 class GetLoggerLevels:
+    """Only in Jazzy and Lyrical."""
+
     class Request(Message):
         names: list[str]
 
@@ -49,6 +51,8 @@ class ListParameters:
 
 
 class SetLoggerLevels:
+    """Only in Jazzy and Lyrical."""
+
     class Request(Message):
         levels: list[LoggerLevel]
 

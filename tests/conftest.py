@@ -7,6 +7,10 @@ import pytest
 # Keep test traffic away from any ROS 2 system on the network's default domain.
 os.environ["ROS_DOMAIN_ID"] = "87"
 
+import rclpy_lite  # noqa: E402
+
+rclpy_lite.ROS_DISTRO = os.environ.get("ROS_DISTRO") or "lyrical"
+
 from rclpy_lite import rclpy  # noqa: E402
 from rclpy_lite.rclpy import logging  # noqa: E402
 from rclpy_lite.rclpy.node import Node  # noqa: E402

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import sys
 import time
 from typing import TYPE_CHECKING, Any, Callable
 from xml.sax.saxutils import quoteattr
@@ -10,6 +11,8 @@ from xml.sax.saxutils import quoteattr
 from cyclonedds.builtin import BuiltinDataReader, BuiltinTopicDcpsSubscription
 from cyclonedds.domain import Domain, DomainParticipant
 from cyclonedds.qos import Policy, Qos
+
+import rclpy_lite
 
 if TYPE_CHECKING:
     from .node import Node
@@ -31,12 +34,23 @@ def init(*, args: Any = None, domain_id: int | None = None) -> None:
     global _domain, _participant, discovery
     if _participant:
         raise RuntimeError("init() was already called")
+    _check_distro()
     if domain_id is None:
         domain_id = int(os.environ.get("ROS_DOMAIN_ID") or 0)
     if peers := os.environ.get("ROS_STATIC_PEERS"):
         _domain = Domain(domain_id, _peers_config(peers) + os.environ.get("CYCLONEDDS_URI", ""))
     _participant = DomainParticipant(domain_id, qos=Qos(Policy.Userdata(data=b"enclave=/;")))
     discovery = BuiltinDataReader(_participant, BuiltinTopicDcpsSubscription)
+
+
+def _check_distro() -> None:
+    """With the wrong definitions, fields could silently get the values of others."""
+    distro = rclpy_lite.ROS_DISTRO
+    if distro not in ("humble", "jazzy", "lyrical"):
+        raise ValueError(f"rclpy_lite.ROS_DISTRO must be humble, jazzy or lyrical, not {distro!r}")
+    for name, module in list(sys.modules.items()):
+        if name.startswith("rclpy_lite.") and getattr(module, "ROS_DISTRO", distro) != distro:
+            raise RuntimeError(f"Set rclpy_lite.ROS_DISTRO before importing {name}")
 
 
 def _peers_config(peers: str) -> str:

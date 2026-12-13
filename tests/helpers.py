@@ -16,7 +16,7 @@ from update_interfaces import class_lines  # noqa: E402
 
 def message_from_text(type_name, text, *nested):
     code = "from typing import Annotated\n"
-    code += "\n".join(class_lines(parse_message(type_name, text)))
+    code += "\n".join(class_lines({"lyrical": parse_message(type_name, text)}))
     namespace = {name: getattr(np, name) for name in (*INTEGERS, *FLOATS)}
     module = ".".join(type_name.split("/")[:2])
     namespace |= {"__name__": module, "Message": Message, "NDArray": NDArray}

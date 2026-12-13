@@ -55,8 +55,13 @@ jobs:
           FROM ros:$ROS_DISTRO
           RUN apt-get update && apt-get install -y \
             ros-$ROS_DISTRO-rmw-cyclonedds-cpp \
+            ros-$ROS_DISTRO-control-msgs \
+            ros-$ROS_DISTRO-moveit-msgs \
+            ros-$ROS_DISTRO-nav2-msgs \
+            ros-$ROS_DISTRO-vision-msgs \
             ros-$ROS_DISTRO-example-interfaces \
             ros-$ROS_DISTRO-examples-rclpy-minimal-service \
             ros-$ROS_DISTRO-examples-rclpy-minimal-action-server
           EOF
+      - run: pytest tests/test_messages.py tests/test_against_reference.py
       - run: pytest -m ros -v

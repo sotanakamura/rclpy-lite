@@ -46,6 +46,8 @@ class Path(Message):
 
 
 class TrajectoryPoint(Message):
+    """Only in Jazzy and Lyrical."""
+
     header: Header
     pose: Pose
     velocity: Twist
@@ -54,5 +56,7 @@ class TrajectoryPoint(Message):
 
 
 class Trajectory(Message):
+    """Only in Jazzy and Lyrical."""
+
     header: Header
     points: list[TrajectoryPoint]

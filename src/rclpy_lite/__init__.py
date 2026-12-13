@@ -7,8 +7,14 @@ Not affiliated with or endorsed by the ROS project. Only a subset of rclpy is
 implemented; see the README for the list.
 """
 
+from typing import Literal
+
 from .rclpy.message import Message
+
+# The ROS 2 release of the other side, for the messages that differ between them.
+# To change it, do so before importing any message.
+ROS_DISTRO: Literal["humble", "jazzy", "lyrical"] = "lyrical"
 
 __version__ = "0.4.0"
 
-__all__ = ["Message"]
+__all__ = ["ROS_DISTRO", "Message"]

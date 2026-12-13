@@ -2,7 +2,7 @@
 from typing import Annotated
 from numpy import float64, uint8, uint32, int64, uint64
 from numpy.typing import NDArray
-from .. import Message
+from .. import ROS_DISTRO, Message
 from ..builtin_interfaces.msg import Time
 
 
@@ -24,11 +24,18 @@ class ListParametersResult(Message):
 
 
 class Log(Message):
-    DEBUG = 10
-    INFO = 20
-    WARN = 30
-    ERROR = 40
-    FATAL = 50
+    if ROS_DISTRO == "humble":
+        DEBUG = b'\n'
+        INFO = b'\x14'
+        WARN = b'\x1e'
+        ERROR = b'('
+        FATAL = b'2'
+    if ROS_DISTRO != "humble":
+        DEBUG = 10
+        INFO = 20
+        WARN = 30
+        ERROR = 40
+        FATAL = 50
 
     stamp: Time
     level: uint8
@@ -40,6 +47,8 @@ class Log(Message):
 
 
 class LoggerLevel(Message):
+    """Only in Jazzy and Lyrical."""
+
     LOG_LEVEL_UNKNOWN = 0
     LOG_LEVEL_DEBUG = 10
     LOG_LEVEL_INFO = 20
@@ -108,6 +117,8 @@ class ParameterType(Message):
 
 
 class SetLoggerLevelsResult(Message):
+    """Only in Jazzy and Lyrical."""
+
     successful: bool
     reason: str
 
