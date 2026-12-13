@@ -130,7 +130,8 @@ To define a message elsewhere, such as in a script, add `__ros_type__ = "my_robo
 | Environment variable | Meaning |
 |---|---|
 | `ROS_DOMAIN_ID` | DDS domain, as in ROS 2. Default 0. |
-| `CYCLONEDDS_URI` | Cyclone DDS configuration, e.g. to list peers when multicast is blocked. |
+| `ROS_STATIC_PEERS` | Addresses of other machines, separated by `;`, as in ROS 2. For networks that block multicast. |
+| `CYCLONEDDS_URI` | Cyclone DDS configuration, for everything else. |
 
 ## No messages arriving?
 
@@ -140,8 +141,10 @@ To define a message elsewhere, such as in a script, add `__ros_type__ = "my_robo
 4. **Multicast.** Many Wi-Fi networks, and WSL2 or Docker with NAT, drop it. Name the other machine explicitly:
 
    ```powershell
-   $env:CYCLONEDDS_URI = '<CycloneDDS><Domain><Discovery><Peers><Peer Address="192.168.1.20"/></Peers><ParticipantIndex>auto</ParticipantIndex></Discovery></Domain></CycloneDDS>'
+   $env:ROS_STATIC_PEERS = "192.168.1.20"
    ```
+
+   If the other side runs `rclpy-lite` too, set it there as well.
 
 ## Development
 

@@ -5,8 +5,9 @@ from __future__ import annotations
 import os
 import time
 from typing import TYPE_CHECKING, Any
+from xml.sax.saxutils import quoteattr
 
-from cyclonedds.domain import DomainParticipant
+from cyclonedds.domain import Domain, DomainParticipant
 from cyclonedds.qos import Policy, Qos
 
 if TYPE_CHECKING:
@@ -16,6 +17,7 @@ if TYPE_CHECKING:
 # Python cannot handle Ctrl-C while it waits inside DDS, so never wait longer.
 _MAX_WAIT = 0.1
 
+_domain: Domain | None = None  # only with ROS_STATIC_PEERS
 _participant: DomainParticipant | None = None
 nodes: list[Node] = []
 graph_publisher: Publisher | None = None  # tells ROS 2 about the nodes
@@ -23,12 +25,32 @@ graph_publisher: Publisher | None = None  # tells ROS 2 about the nodes
 
 def init(*, args: Any = None, domain_id: int | None = None) -> None:
     """Join the DDS domain ``domain_id``, else ``ROS_DOMAIN_ID``, else 0. ``args`` is ignored."""
-    global _participant
+    global _domain, _participant
     if _participant:
         raise RuntimeError("init() was already called")
     if domain_id is None:
         domain_id = int(os.environ.get("ROS_DOMAIN_ID") or 0)
+    if peers := os.environ.get("ROS_STATIC_PEERS"):
+        _domain = Domain(domain_id, _peers_config(peers) + os.environ.get("CYCLONEDDS_URI", ""))
     _participant = DomainParticipant(domain_id, qos=Qos(Policy.Userdata(data=b"enclave=/;")))
+
+
+def _peers_config(peers: str) -> str:
+    """Cyclone DDS configuration for addresses separated by semicolons, as in ROS 2.
+
+    By default Cyclone DDS gives up on a peer that does not answer at first. Keep asking
+    every second, so that the other side can be started later.
+    """
+    tags = "".join(
+        f'<Peer address={quoteattr(peer.strip())} PruneDelay="inf"/>'
+        for peer in peers.split(";")
+        if peer.strip()
+    )
+    return (
+        "<CycloneDDS><Domain><Discovery><ParticipantIndex>auto</ParticipantIndex>"
+        "<MaxAutoParticipantIndex>32</MaxAutoParticipantIndex><SPDPInterval>1s</SPDPInterval>"
+        f"<Peers>{tags}</Peers></Discovery></Domain></CycloneDDS>"
+    )
 
 
 def participant() -> DomainParticipant:
@@ -43,10 +65,11 @@ def ok() -> bool:
 
 def shutdown() -> None:
     """Destroy all nodes, if any. Call it from the thread that spins."""
-    global _participant, graph_publisher
+    global _domain, _participant, graph_publisher
     for node in list(nodes):
         node.destroy_node()
     _participant = graph_publisher = None
+    _domain = None
 
 
 def spin(node: Node) -> None:

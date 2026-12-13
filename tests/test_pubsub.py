@@ -99,6 +99,37 @@ def test_exchange_with_native_cyclonedds_process(node, spin_until):
     assert received[0] == "echo hi"
 
 
+@pytest.mark.parametrize("peers, found", [("127.0.0.1; 127.0.0.2", True), ("", False)])
+def test_static_peers(monkeypatch, peers, found):
+    # Neither process can find the other by itself.
+    monkeypatch.setenv(
+        "CYCLONEDDS_URI",
+        '<CycloneDDS><Domain><General><AllowMulticast>false</AllowMulticast><Interfaces>'
+        '<NetworkInterface address="127.0.0.1"/></Interfaces></General><Discovery>'
+        '<Peers AddLocalhost="false"/></Discovery></Domain></CycloneDDS>',
+    )
+    monkeypatch.delenv("ROS_STATIC_PEERS", raising=False)
+    peer = subprocess.Popen(
+        [sys.executable, str(Path(__file__).with_name("native_peer.py")), "88"]
+    )
+    monkeypatch.setenv("ROS_STATIC_PEERS", peers)
+    received = []
+    rclpy.init(domain_id=88)
+    try:
+        node = Node("test_node")
+        node.create_subscription(String, "pong", received.append, 10)
+        publisher = node.create_publisher(String, "ping", 10)
+        node.create_timer(0.1, lambda: publisher.publish(String(data="hi")))
+        deadline = time.monotonic() + (20 if found else 4)
+        while not received and time.monotonic() < deadline:
+            rclpy.spin_once(node, timeout_sec=0.05)
+    finally:
+        rclpy.shutdown()
+        peer.kill()
+        peer.wait()
+    assert bool(received) == found
+
+
 def test_endpoint_is_announced_the_ros_way(node):
     observer = DomainParticipant(87)
     reader = BuiltinDataReader(observer, BuiltinTopicDcpsPublication)
