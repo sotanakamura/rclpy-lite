@@ -1,14 +1,25 @@
 # rclpy-lite
 
-Talk to ROS 2 nodes from plain Python, with an API modelled on `rclpy`.
+Write `rclpy` code on a computer without ROS, and talk to real ROS 2 nodes.
 
-- **No ROS installation needed.** `pip install` is all it takes, on Windows, macOS and Linux.
-- **Direct DDS communication** through [Cyclone DDS](https://cyclonedds.io). No bridge or extra process on the ROS side.
-- **Works with Humble, Jazzy and Lyrical.** CI tests all three. [One constant](#jazzy-and-humble) selects
-  the message definitions.
-- **Topics, services, parameters and actions.** All but topics need
+```python
+from rclpy_lite import rclpy
+from rclpy_lite.rclpy.node import Node
+from rclpy_lite.sensor_msgs.msg import Image
+```
+
+- **The rclpy you know.** Nodes, callbacks and `spin` look the same; only the imports get a prefix.
+- **Completion in your editor.** Messages are ordinary Python classes, so it suggests their fields and jumps to their
+  definitions. Those of MoveIt, Nav2 and ros2_control are [included](#messages).
+- **Only `pip install`.** On Windows, macOS and Linux, with no ROS, no build step and no bridge. It speaks DDS directly,
+  through [Cyclone DDS](https://cyclonedds.io).
+- **Topics, services, parameters and actions.** Topics work with the default settings of ROS 2, the others need
   [one setting on the ROS side](#services-parameters-and-actions).
-- **A subset of rclpy, not a full replacement.** This is an unofficial project, not affiliated with or endorsed by the ROS project.
+- **Humble, Jazzy and Lyrical.** CI tests against all three. [One line](#jazzy-and-humble) selects the message
+  definitions.
+
+It is a subset of rclpy, not a full replacement. This is an unofficial project, not affiliated with or endorsed by the
+ROS project.
 
 > **Pre-alpha.** The API may still change.
 
