@@ -15,6 +15,6 @@ from .rclpy.message import Message
 # To change it, do so before importing any message.
 ROS_DISTRO: Literal["humble", "jazzy", "lyrical"] = "lyrical"
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 __all__ = ["ROS_DISTRO", "Message"]
