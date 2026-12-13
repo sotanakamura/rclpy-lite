@@ -1,9 +1,10 @@
 # rclpy-lite
 
-Talk to ROS 2 Lyrical nodes from plain Python, with an API modelled on `rclpy`.
+Talk to ROS 2 nodes from plain Python, with an API modelled on `rclpy`.
 
 - **No ROS installation needed.** `pip install` is all it takes, on Windows, macOS and Linux.
 - **Direct DDS communication** through [Cyclone DDS](https://cyclonedds.io). No bridge or extra process on the ROS side.
+- **Works with Humble, Jazzy and Lyrical.** There is nothing to set; CI tests all three.
 - **Topics only.** Services and actions are not supported.
 - **A subset of rclpy, not a full replacement.** This is an unofficial project, not affiliated with or endorsed by the ROS project.
 
@@ -24,7 +25,22 @@ Talk to ROS 2 Lyrical nodes from plain Python, with an API modelled on `rclpy`.
 
 Call `shutdown` from the thread that spins. Publishing from other threads is fine.
 
-Other ROS 2 releases are not tested. Most messages are the same there, but a few differ, e.g. `sensor_msgs/Range` in Humble.
+The bundled messages are those of Lyrical. All of them also work with Jazzy and Humble, except for a few that do not exist
+there yet, such as `nav_msgs/Trajectory` in Humble. `geometry_msgs/Pose2D`, which Lyrical has dropped, is not bundled.
+
+`sensor_msgs/Range` has no `variance` in Humble. Sending it works, but to receive it from Humble, use this class instead:
+
+```python
+class Range(Message):
+    __ros_type__ = "sensor_msgs/msg/Range"
+
+    header: Header
+    radiation_type: uint8
+    field_of_view: float32
+    min_range: float32
+    max_range: float32
+    range: float32
+```
 
 ## Install
 

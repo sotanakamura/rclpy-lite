@@ -2,9 +2,12 @@ from __future__ import annotations
 
 import re
 import time
-from typing import Any, Callable, TypeVar
+from typing import Annotated, Any, Callable, TypeVar
 
 from cyclonedds.core import WaitSet
+from cyclonedds.qos import Policy
+from numpy import uint8
+from numpy.typing import NDArray
 
 from ..rmw_dds_common.msg import Gid, NodeEntitiesInfo, ParticipantEntitiesInfo
 from . import _runtime
@@ -78,14 +81,6 @@ class Node:
         _announce_nodes()
         del self._waitset
 
-    def _info(self) -> NodeEntitiesInfo:
-        return NodeEntitiesInfo(
-            node_namespace="/",
-            node_name=self._name,
-            reader_gid_seq=[_gid(e._reader) for e in self._entities if isinstance(e, Subscription)],
-            writer_gid_seq=[_gid(e._writer) for e in self._entities if isinstance(e, Publisher)],
-        )
-
     def _take(self) -> Callable[[], Any] | None:
         """The next callback that is due."""
         for entity in list(self._entities):
@@ -98,6 +93,8 @@ class Node:
 
     def _wait(self, seconds: float) -> None:
         """Wait for a message or a timer."""
+        if not _runtime.graph_publisher:
+            _announce_nodes()  # maybe ROS 2 is there now
         timers = [entity for entity in self._entities if isinstance(entity, Timer)]
         until = min([time.monotonic() + seconds, *(timer._next_call for timer in timers)])
         wait_ns = int((until - time.monotonic()) * 1e9)
@@ -105,26 +102,61 @@ class Node:
             self._waitset.wait(wait_ns)
 
 
+class HumbleGid(Gid):
+    data: Annotated[NDArray[uint8], 24]
+
+
+class HumbleNodeInfo(NodeEntitiesInfo):
+    reader_gid_seq: list[HumbleGid]
+    writer_gid_seq: list[HumbleGid]
+
+
+class HumbleParticipantInfo(ParticipantEntitiesInfo):
+    gid: HumbleGid
+    node_entities_info_seq: list[HumbleNodeInfo]
+
+
 def _announce_nodes() -> None:
     """Tell ROS 2 which nodes we have, for ``ros2 node list`` and rqt_graph.
 
-    DDS itself only knows about publishers and subscriptions.
+    DDS itself only knows about publishers and subscriptions. Humble cannot read the messages
+    of later releases, so send nothing until a ROS 2 process shows up, and then use its format.
     """
+    topic = "ros_discovery_info"
     if not _runtime.graph_publisher:
-        qos = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+        found = [s for s in _runtime.discovery.take(1000) if getattr(s, "topic_name", "") == topic]
+        if not found:
+            return
+        user_data = found[0].qos[Policy.Userdata]
+        has_hash = user_data and b"typehash=" in user_data.data  # not in Humble
         _runtime.graph_publisher = Publisher(
-            ParticipantEntitiesInfo, "ros_discovery_info", qos, get_logger("graph"), prefix=""
+            ParticipantEntitiesInfo if has_hash else HumbleParticipantInfo,
+            topic,
+            QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL),
+            get_logger("graph"),
+            prefix="",
         )
+
+    info_type = _runtime.graph_publisher.msg_type
+    humble = info_type is HumbleParticipantInfo
+    node_type = HumbleNodeInfo if humble else NodeEntitiesInfo
+
+    def gid(entity: Any) -> Gid:
+        guid = entity.guid.bytes
+        return HumbleGid(data=guid.ljust(24, b"\0")) if humble else Gid(data=guid)
+
+    nodes = [
+        node_type(
+            node_namespace="/",
+            node_name=node._name,
+            reader_gid_seq=[gid(e._reader) for e in node._entities if isinstance(e, Subscription)],
+            writer_gid_seq=[gid(e._writer) for e in node._entities if isinstance(e, Publisher)],
+        )
+        for node in _runtime.nodes
+    ]
     _runtime.graph_publisher.publish(
-        ParticipantEntitiesInfo(
-            gid=_gid(_runtime.participant()),
-            node_entities_info_seq=[node._info() for node in _runtime.nodes],
-        )
+        info_type(gid=gid(_runtime.participant()), node_entities_info_seq=nodes)
     )
-
-
-def _gid(entity: Any) -> Gid:
-    return Gid(data=entity.guid.bytes)
 
 
 def _absolute(topic: str) -> str:

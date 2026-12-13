@@ -7,6 +7,7 @@ import time
 from typing import TYPE_CHECKING, Any
 from xml.sax.saxutils import quoteattr
 
+from cyclonedds.builtin import BuiltinDataReader, BuiltinTopicDcpsSubscription
 from cyclonedds.domain import Domain, DomainParticipant
 from cyclonedds.qos import Policy, Qos
 
@@ -20,12 +21,13 @@ _MAX_WAIT = 0.1
 _domain: Domain | None = None  # only with ROS_STATIC_PEERS
 _participant: DomainParticipant | None = None
 nodes: list[Node] = []
+discovery: BuiltinDataReader | None = None  # tells about the subscriptions of others
 graph_publisher: Publisher | None = None  # tells ROS 2 about the nodes
 
 
 def init(*, args: Any = None, domain_id: int | None = None) -> None:
     """Join the DDS domain ``domain_id``, else ``ROS_DOMAIN_ID``, else 0. ``args`` is ignored."""
-    global _domain, _participant
+    global _domain, _participant, discovery
     if _participant:
         raise RuntimeError("init() was already called")
     if domain_id is None:
@@ -33,6 +35,7 @@ def init(*, args: Any = None, domain_id: int | None = None) -> None:
     if peers := os.environ.get("ROS_STATIC_PEERS"):
         _domain = Domain(domain_id, _peers_config(peers) + os.environ.get("CYCLONEDDS_URI", ""))
     _participant = DomainParticipant(domain_id, qos=Qos(Policy.Userdata(data=b"enclave=/;")))
+    discovery = BuiltinDataReader(_participant, BuiltinTopicDcpsSubscription)
 
 
 def _peers_config(peers: str) -> str:
@@ -65,10 +68,10 @@ def ok() -> bool:
 
 def shutdown() -> None:
     """Destroy all nodes, if any. Call it from the thread that spins."""
-    global _domain, _participant, graph_publisher
+    global _domain, _participant, discovery, graph_publisher
     for node in list(nodes):
         node.destroy_node()
-    _participant = graph_publisher = None
+    _participant = discovery = graph_publisher = None
     _domain = None
 
 

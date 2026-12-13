@@ -29,7 +29,7 @@ from rclpy_lite.rclpy.qos import (
     to_dds_qos,
 )
 from rclpy_lite.rclpy.serialization import deserialize_message
-from rclpy_lite.rclpy.node import Node
+from rclpy_lite.rclpy.node import HumbleParticipantInfo, Node
 
 
 class Part(Message):
@@ -147,16 +147,21 @@ def test_endpoint_is_announced_the_ros_way(node):
     )
 
 
-def test_nodes_are_announced(node):
+@pytest.mark.parametrize(
+    "info_type", [ParticipantEntitiesInfo, HumbleParticipantInfo]
+)
+def test_nodes_are_announced(node, info_type):
     observer = DomainParticipant(87)
-    topic = Topic(observer, "ros_discovery_info", _wire.wire_type(ParticipantEntitiesInfo))
+    topic = Topic(observer, "ros_discovery_info", _wire.wire_type(info_type))
     qos = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
-    reader = DataReader(observer, topic, qos=to_dds_qos(qos, b""))
+    humble = info_type is not ParticipantEntitiesInfo
+    user_data = b"" if humble else _wire.type_hash_user_data(info_type)
+    reader = DataReader(observer, topic, qos=to_dds_qos(qos, user_data))
     writers = BuiltinDataReader(observer, BuiltinTopicDcpsPublication)
 
     def names_and_counts():
         for sample in reader.take(1):
-            info = deserialize_message(sample.data, ParticipantEntitiesInfo)
+            info = deserialize_message(sample.data, info_type)
             return [
                 (n.node_name, len(n.reader_gid_seq), n.writer_gid_seq)
                 for n in info.node_entities_info_seq
@@ -167,7 +172,7 @@ def test_nodes_are_announced(node):
         while time.monotonic() < deadline:
             if (value := names_and_counts()) is not None and condition(value):
                 return value
-            time.sleep(0.02)
+            rclpy.spin_once(node, timeout_sec=0.02)
         raise AssertionError("timed out")
 
     other = Node("other")
@@ -176,7 +181,8 @@ def test_nodes_are_announced(node):
     value = wait_for(lambda v: len(v) == 2 and v[1][2])
     assert [(name, readers) for name, readers, _ in value] == [("test_node", 0), ("other", 1)]
     keys = {s.key.bytes for s in writers.take(50) if getattr(s, "topic_name", "") == "rt/t"}
-    assert keys and {g.data.tobytes() for g in value[1][2]} == keys
+    assert keys and {g.data.tobytes()[:16] for g in value[1][2]} == keys
+    assert {len(g.data) for g in value[1][2]} == {24 if humble else 16}
     other.destroy_publisher(publisher)
     wait_for(lambda v: len(v) == 2 and not v[1][2])
     other.destroy_node()
