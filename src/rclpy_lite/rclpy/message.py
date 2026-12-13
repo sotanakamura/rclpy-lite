@@ -39,12 +39,15 @@ class Message:
     __ros_type__ = ""  # e.g. "std_msgs/msg/String"
 
     def __init_subclass__(cls) -> None:
-        """Derive the type name from the module: my_robot_msgs.msg -> my_robot_msgs/msg/Motor"""
+        """Derive the type name from the module: my_robot_msgs.msg -> my_robot_msgs/msg/Motor
+
+        The parts of services and actions are nested classes: std_srvs/srv/SetBool_Request.
+        """
         path = cls.__module__.split(".")
         if "__ros_type__" in vars(cls):
             return
-        if len(path) > 1 and path[-1] == "msg":
-            cls.__ros_type__ = f"{path[-2]}/msg/{cls.__name__}"
+        if len(path) > 1 and path[-1] in ("msg", "srv", "action"):
+            cls.__ros_type__ = f"{path[-2]}/{path[-1]}/{cls.__qualname__.replace('.', '_')}"
         elif not cls.__ros_type__:
             raise TypeError(
                 f"Move {cls.__name__} to <package>/msg.py, or give it a type name: "

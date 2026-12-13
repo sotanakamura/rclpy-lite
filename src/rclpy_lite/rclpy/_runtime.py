@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 import time
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Callable
 from xml.sax.saxutils import quoteattr
 
 from cyclonedds.builtin import BuiltinDataReader, BuiltinTopicDcpsSubscription
@@ -14,6 +14,7 @@ from cyclonedds.qos import Policy, Qos
 if TYPE_CHECKING:
     from .node import Node
     from .publisher import Publisher
+    from .task import Future
 
 # Python cannot handle Ctrl-C while it waits inside DDS, so never wait longer.
 _MAX_WAIT = 0.1
@@ -92,3 +93,22 @@ def spin_once(node: Node, *, timeout_sec: float | None = None) -> None:
         if wait <= 0:
             return
         node._wait(wait)
+
+
+def spin_until_future_complete(
+    node: Node, future: Future, *, timeout_sec: float | None = None
+) -> None:
+    """Run callbacks until ``future`` is done, for up to ``timeout_sec``. Works in callbacks too."""
+    deadline = float("inf") if timeout_sec is None else time.monotonic() + timeout_sec
+    while node in nodes and not future.done() and time.monotonic() < deadline:
+        spin_once(node, timeout_sec=min(_MAX_WAIT, max(deadline - time.monotonic(), 0)))
+
+
+def wait_until(condition: Callable[[], bool], timeout_sec: float | None) -> bool:
+    """Wait for something that happens without spinning, such as discovery."""
+    deadline = float("inf") if timeout_sec is None else time.monotonic() + timeout_sec
+    while not condition():
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.01)
+    return True

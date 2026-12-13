@@ -1,4 +1,3 @@
-import io
 import subprocess
 import sys
 import time
@@ -16,7 +15,7 @@ from cyclonedds.sub import DataReader
 from cyclonedds.topic import Topic
 
 from rclpy_lite import rclpy
-from rclpy_lite.rclpy import _wire, logging
+from rclpy_lite.rclpy import _wire
 from rclpy_lite import Message
 from rclpy_lite.rmw_dds_common.msg import ParticipantEntitiesInfo
 from rclpy_lite.sensor_msgs.msg import Image, JointState
@@ -47,13 +46,6 @@ class Custom(Message):
     fixed: Annotated[NDArray[float64], 3]
     bounded: Annotated[NDArray[int16], "<=4"]
     parts: list[Part]
-
-
-@pytest.fixture
-def log(monkeypatch):
-    stream = io.StringIO()
-    monkeypatch.setattr(logging.handler, "stream", stream)
-    return stream
 
 
 @pytest.mark.parametrize(

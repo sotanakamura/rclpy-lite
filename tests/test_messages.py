@@ -8,7 +8,7 @@ from array import array
 import numpy as np
 import pytest
 from helpers import message_from_text
-from msg_parser import InvalidDefinition, parse_message
+from msg_parser import InvalidDefinition, parse_message, parse_parts
 
 import rclpy_lite
 from rclpy_lite.geometry_msgs.msg import Point, Pose, Twist
@@ -34,10 +34,15 @@ def received(message):
 def test_every_bundled_message_works():
     classes = []
     for info in pkgutil.walk_packages(rclpy_lite.__path__, "rclpy_lite."):
-        if info.name.endswith(".msg"):
+        if info.name.startswith("rclpy_lite.rclpy."):
+            continue
+        if info.name.endswith((".msg", ".srv", ".action")):
             module = importlib.import_module(info.name)
-            classes += [c for c in vars(module).values() if getattr(c, "__module__", "") == info.name]
-    assert len(classes) > 100
+            found = [c for c in vars(module).values() if getattr(c, "__module__", "") == info.name]
+            if not info.name.endswith(".msg"):
+                found = [part for c in found for part in vars(c).values() if isinstance(part, type)]
+            classes += found
+    assert len(classes) > 150
     for cls in classes:
         assert received(cls()) == cls()
         _wire.wire_type(cls).__idl__.fill_type_data()
@@ -166,6 +171,11 @@ def test_parser():
     assert (names.type.string_bound, names.type.sequence_bound) == (5, 3)
     assert (c.type.base, header.type.base) == ("uint8", "std_msgs/msg/Header")
     assert other.type.base == "p/msg/M2"
+    request, response = parse_parts("p/srv/S", "int32 a\n---\nM2 m\r\n")
+    assert (request.type_name, len(request.fields)) == ("p/srv/S_Request", 1)
+    assert response.fields[0].type.base == "p/msg/M2"
+    with pytest.raises(InvalidDefinition, match="p/action/A: expected 3 parts, got 2"):
+        parse_parts("p/action/A", "---")
 
 
 @pytest.mark.parametrize(

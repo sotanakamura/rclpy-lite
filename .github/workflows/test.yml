@@ -49,5 +49,14 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install .[dev]
-      - run: docker pull ros:${{ matrix.distro }}
+      # Services, parameters and actions work only with Cyclone DDS on the ROS side.
+      - run: |
+          docker build -t ros-test:$ROS_DISTRO - <<EOF
+          FROM ros:$ROS_DISTRO
+          RUN apt-get update && apt-get install -y \
+            ros-$ROS_DISTRO-rmw-cyclonedds-cpp \
+            ros-$ROS_DISTRO-example-interfaces \
+            ros-$ROS_DISTRO-examples-rclpy-minimal-service \
+            ros-$ROS_DISTRO-examples-rclpy-minimal-action-server
+          EOF
       - run: pytest -m ros -v

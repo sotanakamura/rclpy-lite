@@ -9,12 +9,15 @@ from cyclonedds.qos import Policy
 from numpy import uint8
 from numpy.typing import NDArray
 
+from ..rcl_interfaces.msg import ParameterDescriptor, SetParametersResult
 from ..rmw_dds_common.msg import Gid, NodeEntitiesInfo, ParticipantEntitiesInfo
 from . import _runtime
 from .clock import Clock
 from .logging import Logger, get_logger
+from .parameter import Parameter, Parameters
 from .publisher import Publisher
 from .qos import DurabilityPolicy, QoSProfile
+from .service import Client, Service
 from .subscription import Subscription
 from .timer import Timer
 
@@ -26,6 +29,7 @@ class Node:
         self._name = node_name
         self._waitset = WaitSet(_runtime.participant())
         self._entities: list[Any] = []  # publishers, subscriptions and timers
+        self._parameters = Parameters(self)
         self._clock = Clock()
         self._logger = get_logger(node_name)
         _runtime.nodes.append(self)
@@ -67,6 +71,43 @@ class Node:
         self._entities.append(timer)
         return timer
 
+    def create_service(
+        self, srv_type: type, srv_name: str, callback: Callable[[Any, Any], Any]
+    ) -> Service:
+        """Call ``callback(request, response)`` for each request. It returns the response."""
+        service = Service(srv_type, _absolute(srv_name), callback, self._logger, self._waitset)
+        self._entities += [service._publisher, service._subscription]
+        _announce_nodes()
+        return service
+
+    def create_client(self, srv_type: type, srv_name: str) -> Client:
+        client = Client(srv_type, _absolute(srv_name), self._logger, self._waitset)
+        self._entities += [client._publisher, client._subscription]
+        _announce_nodes()
+        return client
+
+    def declare_parameter(
+        self, name: str, value: Any, descriptor: ParameterDescriptor | None = None
+    ) -> Parameter:
+        """From then on, only values of the same type are accepted."""
+        return self._parameters.declare(name, value, descriptor)
+
+    def has_parameter(self, name: str) -> bool:
+        return name in self._parameters.values
+
+    def get_parameter(self, name: str) -> Parameter:
+        """Fails with a KeyError if the parameter is not declared."""
+        return self._parameters.values[name]
+
+    def set_parameters(self, parameter_list: list[Parameter]) -> list[SetParametersResult]:
+        return [self._parameters.set([parameter]) for parameter in parameter_list]
+
+    def add_on_set_parameters_callback(
+        self, callback: Callable[[list[Parameter]], SetParametersResult]
+    ) -> None:
+        """``callback`` is asked before parameters change, and can refuse."""
+        self._parameters.callbacks.append(callback)
+
     def _destroy(self, entity: Any) -> None:
         self._entities.remove(entity)
         entity.destroy()
@@ -74,10 +115,17 @@ class Node:
 
     destroy_publisher = destroy_subscription = destroy_timer = _destroy
 
+    def _destroy_both(self, service_or_client: Service | Client) -> None:
+        self._destroy(service_or_client._subscription)
+        self._destroy(service_or_client._publisher)
+
+    destroy_service = destroy_client = _destroy_both
+
     def destroy_node(self) -> None:
-        for entity in list(self._entities):
-            self._destroy(entity)
-        _runtime.nodes.remove(self)
+        _runtime.nodes.remove(self)  # first, to tell the threads of action servers
+        for entity in self._entities:
+            entity.destroy()
+        self._entities.clear()
         _announce_nodes()
         del self._waitset
 

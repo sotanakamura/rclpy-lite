@@ -24,6 +24,8 @@ class Subscription:
         qos_profile: QoSProfile | int,
         logger: Logger,
         waitset: WaitSet,
+        prefix: str = "rt",
+        user_data: bytes = b"",
     ) -> None:
         self.msg_type = msg_type
         self.topic_name = topic
@@ -32,8 +34,8 @@ class Subscription:
         participant = _runtime.participant()
         self._reader = DataReader(
             participant,
-            Topic(participant, "rt" + topic, _wire.wire_type(msg_type)),
-            qos=to_dds_qos(qos_profile, _wire.type_hash_user_data(msg_type)),
+            Topic(participant, prefix + topic, _wire.wire_type(msg_type, for_service=prefix in ("rq", "rr"))),
+            qos=to_dds_qos(qos_profile, _wire.type_hash_user_data(msg_type) + user_data),
         )
         # Wakes up the wait set for as long as there are messages to take.
         self._condition = ReadCondition(
@@ -54,9 +56,11 @@ class Subscription:
             if isinstance(sample[0], InvalidSample):
                 continue  # a publisher went away; carries no data
             try:
-                msg = deserialize_message(sample[0].data, self.msg_type)
+                return self._callback_for(sample[0])
             except Exception as error:
                 self._logger.error(f"Dropped a message on '{self.topic_name}': {error!r}")
-                continue
-            return lambda: self.callback(msg)
         return None
+
+    def _callback_for(self, sample: Any) -> Callable[[], Any]:
+        msg = deserialize_message(sample.data, self.msg_type)
+        return lambda: self.callback(msg)

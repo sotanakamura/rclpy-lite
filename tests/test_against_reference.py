@@ -33,14 +33,15 @@ def _reference_classes():
     classes = {}
     package = ros2_pyterfaces.cyclone
     for info in pkgutil.walk_packages(package.__path__, package.__name__ + "."):
-        if not info.name.endswith(".msg"):
+        if not info.name.endswith((".msg", ".srv")):
             continue
         for attribute, value in vars(importlib.import_module(info.name)).items():
             name = getattr(value, "__idl_typename__", "")
             # Attributes with "_" are the variants for individual distributions.
             if attribute.startswith("_") or name.endswith("_Event") or name.count("/") != 2:
                 continue
-            if hasattr(value, "serialize") and name.split("/")[0] in PACKAGES:
+            is_part = "/msg/" in name or name.endswith(("_Request", "_Response"))
+            if is_part and hasattr(value, "serialize") and name.split("/")[0] in PACKAGES:
                 classes[name] = value
     return classes
 
@@ -50,7 +51,10 @@ REFERENCE = _reference_classes()
 
 def our_class(type_name):
     package, kind, name = type_name.split("/")
-    return getattr(importlib.import_module(f"rclpy_lite.{package}.{kind}"), name)
+    cls = importlib.import_module(f"rclpy_lite.{package}.{kind}")
+    for part in name.split("_"):  # SetBool_Request is SetBool.Request
+        cls = getattr(cls, part)
+    return cls
 
 
 EMPTY = "structure_needs_at_least_one_member"  # always 0
@@ -141,7 +145,8 @@ def test_every_kind_of_field_matches_cyclonedds():
 
 
 def test_reference_is_complete():
-    assert len(REFERENCE) > 100
+    assert len(REFERENCE) > 130
+    assert "std_srvs/srv/SetBool_Request" in REFERENCE
 
 
 @pytest.mark.parametrize("type_name", sorted(REFERENCE))

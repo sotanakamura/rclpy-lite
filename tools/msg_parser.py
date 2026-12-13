@@ -1,4 +1,4 @@
-"""Parser for ``.msg`` files."""
+"""Parser for ``.msg``, ``.srv`` and ``.action`` files."""
 
 from __future__ import annotations
 
@@ -146,7 +146,7 @@ def _parse_value(field_type: FieldType, text: str) -> Any:
 
 
 def parse_message(type_name: str, text: str) -> MessageSpec:
-    """Parse the contents of a ``.msg`` file."""
+    """Parse the contents of a ``.msg`` file, or of one part of the others."""
     package = type_name.split("/")[0]
     fields: list[Field] = []
     constants: list[tuple[str, Any]] = []
@@ -175,3 +175,15 @@ def parse_message(type_name: str, text: str) -> MessageSpec:
         except ValueError as error:
             raise InvalidDefinition(f"{type_name}, line {number}: {error}") from None
     return MessageSpec(type_name, tuple(fields), tuple(constants))
+
+
+PARTS = {"srv": ("Request", "Response"), "action": ("Goal", "Result", "Feedback")}
+
+
+def parse_parts(type_name: str, text: str) -> list[MessageSpec]:
+    """Parse the contents of a ``.srv`` or ``.action`` file."""
+    names = PARTS[type_name.split("/")[1]]
+    texts = re.split(r"^---.*$", text, flags=re.MULTILINE)
+    if len(texts) != len(names):
+        raise InvalidDefinition(f"{type_name}: expected {len(names)} parts, got {len(texts)}")
+    return [parse_message(f"{type_name}_{name}", part) for name, part in zip(names, texts)]

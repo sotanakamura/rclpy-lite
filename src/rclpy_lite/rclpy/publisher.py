@@ -21,6 +21,7 @@ class Publisher:
         qos_profile: QoSProfile | int,
         logger: Logger,
         prefix: str = "rt",
+        user_data: bytes = b"",
     ) -> None:
         self.msg_type = msg_type
         self.topic_name = topic
@@ -28,14 +29,19 @@ class Publisher:
         participant = _runtime.participant()
         self._writer = DataWriter(
             participant,
-            Topic(participant, prefix + topic, _wire.wire_type(msg_type)),
-            qos=to_dds_qos(qos_profile, _wire.type_hash_user_data(msg_type)),
+            Topic(participant, prefix + topic, _wire.wire_type(msg_type, for_service=prefix in ("rq", "rr"))),
+            qos=to_dds_qos(qos_profile, _wire.type_hash_user_data(msg_type) + user_data),
         )
 
     def publish(self, msg: Any) -> None:
+        self._publish(msg)
+
+    def _publish(self, msg: Any, request_id: bytes = b"") -> None:
+        """Services put a ``request_id`` of 16 bytes between the CDR header and the fields."""
         if not isinstance(msg, self.msg_type):
             raise TypeError(f"Expected {self.msg_type.__name__}, got {type(msg).__name__}")
-        self._writer.write(self._writer.data_type(serialize_message(msg)))
+        data = serialize_message(msg)
+        self._writer.write(self._writer.data_type(data[:4] + request_id + data[4:]))
 
     def destroy(self) -> None:
         del self._writer
